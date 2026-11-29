@@ -1,0 +1,1801 @@
+{
+  "1": {
+    "title": "How Python represents a number",
+    "intro": "Suppose three friends share a bill of 10. If you want the average cost, the number of whole coins per friend, or the coins left over, you need three different operations. Start by deciding what an answer represents and which Python type can preserve it.",
+    "sections": [
+      {
+        "heading": "Values, names and conversions",
+        "paras": [
+          "An integer counts whole units. A float represents a finite approximation to a real number. A string holds text, even when its characters look like digits. Assignment binds a name to a value: after ^minutes = 3^, evaluating ^minutes * 60^ yields 180. In contrast, multiplying the string ^'3'^ by two repeats the text and produces ^'33'^.",
+          "Convert at the boundary of your program. ^int('12')^ reads a whole number, while ^int(2.9)^ discards the fractional part toward zero. ^int('2.9')^ raises ValueError. A failed conversion is information about the input; silently replacing it with zero could make an invalid measurement look genuine."
+        ]
+      },
+      {
+        "heading": "Expressions and evaluation order",
+        "paras": [
+          "Python evaluates parentheses first, then operations such as exponentiation, multiplication and addition according to precedence. Read ^price * (1 - discount)^ as a price multiplied by the fraction you keep. With a price of 80 and discount 0.25, the fraction is 0.75 and the result is 60. Identify the unit of each intermediate result before rounding it."
+        ]
+      },
+      {
+        "heading": "Division, signs and cycles",
+        "paras": [
+          "The operator ^/^ computes a quotient, ^//^ takes the floor, and ^%^ gives a compatible remainder. With positive divisor 5, the remainder always lies between 0 and 4, even when the dividend is negative. The identity ^n == (n // d) * d + n % d^ is a way to check both answers together.",
+          "Modular arithmetic turns a long line of integers into a cycle. An hour of 23 plus three hours reaches 26 on the line, then ^26 % 24^ selects hour 2. This same rule wraps an index around a nonempty list. An empty cycle has no valid divisor."
+        ]
+      },
+      {
+        "heading": "Precision, fractions and money",
+        "paras": [
+          "Binary floating point represents some decimal fractions approximately. Repeated addition of a decimal fraction may leave a small difference, so tests for measured quantities often use ^math.isclose^. For a money rule stated in decimal units, construct ^Decimal^ from the original string and round using the rule in the problem. For exact ratios, ^Fraction(8, 12)^ reduces to two thirds.",
+          "Rounding per item and rounding the final sum can produce different totals. Treat the point where rounding occurs as part of the specification. Test a half-cent amount, zero and a negative adjustment to see the effect."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Floor and remainder",
+        "For 17 divided into groups of 5, three groups consume 15 units and leave 2. For −7 divided by 3, the floor quotient is −3. Rebuilding −7 as −3 × 3 + 2 explains why the remainder is positive."
+      ],
+      [
+        "Money in cents",
+        "Multiplying the decimal amount '1.005' by 100 gives exactly 100.5 cents. Rounding half up gives 101. Starting with a binary float could change the value before the rounding rule gets a chance to act."
+      ]
+    ],
+    "checks": [
+      [
+        "What will -7 // 3 and int(-7 / 3) return?",
+        "The first gives −3 because it floors. The second gives −2 because integer conversion truncates toward zero."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Your first calculation",
+        "paras": [
+          "Python reads a program as instructions. In the first line below, 3 is a value, apples is a name, and the equals sign binds that name to the value on the right. In the next line Python looks up apples before multiplying. The parentheses in print tell Python to call a built-in function. Its job is to display the value it receives.",
+          "Read the three lines from top to bottom. Nothing is displayed when a name is assigned. Only the final line asks for output. To predict the result, replace apples with 3 on paper, multiply by 4, and then follow the name cost to the print call."
+        ],
+        "code": "apples = 3\ncost = apples * 4\nprint(cost)",
+        "challenge": "Suppose you add apples = 10 immediately before print(cost). What appears?",
+        "answer": "12 still appears. The assignment to cost already evaluated the multiplication. To recalculate, execute cost = apples * 4 again after changing apples.",
+        "output": "12"
+      },
+      {
+        "heading": "When arithmetic loses information",
+        "paras": [
+          "Floating-point precision is finite. Near a very large number the distance between adjacent representable values can exceed one. When a tiny contribution is added to that number, rounding can erase it. Subtracting the large number later cannot recover a contribution that was already lost.",
+          "Here the mathematically exact total is 1. The parentheses force an intermediate rounded addition. The second calculation uses a summation algorithm that keeps track of low-order contributions. A tolerance for comparing results and a numerically stable calculation address different parts of the problem."
+        ],
+        "code": "from math import fsum\nvalues = [1e16, 1.0, -1e16]\nprint((values[0] + values[1]) + values[2])\nprint(fsum(values))",
+        "challenge": "Would rounding the first result to two decimal places repair it?",
+        "answer": "No. Rounding 0.0 still gives zero. Improve the calculation before digits are discarded. For a business contract defined in decimal cents, choose decimal arithmetic or integer cents from the start.",
+        "output": "0.0\n1.0"
+      },
+      {
+        "heading": "Design a conserving allocation",
+        "paras": [
+          "A payment splitter needs a stronger contract than “approximately equal.” Require each payment to be an integer number of cents, every share to differ from every other by at most one cent, and the shares to sum exactly to the original total. Independent rounding cannot guarantee all three. Use quotient and remainder to construct them together.",
+          "For a nonnegative total and a positive recipient count, let q and r be the quotient and remainder. Give q cents to everyone and one additional cent to the first r recipients. The proof follows from total = q × count + r. Input order becomes the tie-breaking policy; repeated use of that policy can favor the same recipients."
+        ],
+        "code": "def allocate(cents, people):\n    q, r = divmod(cents, people)\n    return [q + int(i < r) for i in range(people)]\n\nshares = allocate(1001, 3)\nprint(shares, sum(shares))",
+        "challenge": "Design tests for the allocation rule without copying its implementation. How would you add fairness across repeated bills?",
+        "answer": "Assert length, integer type, exact sum and a maximum spread of one cent. Include zero cents, one recipient, and fewer cents than people. Rotate the starting recipient between bills to distribute the extra cent while preserving every per-bill invariant.",
+        "output": "[334, 334, 333] 1001"
+      }
+    ]
+  },
+  "2": {
+    "title": "Tracing decisions and repetition",
+    "intro": "A loop is easier to reason about when you can say what its variables mean after processing the first few items. Use a tiny input, write down the state after each step, and only then generalize the code.",
+    "sections": [
+      {
+        "heading": "Truth and branching",
+        "paras": [
+          "A comparison such as ^score >= 60^ produces a boolean. An ^if / elif / else^ chain evaluates conditions in order and takes the first matching branch. When ranges overlap, ordering changes the answer. For a temperature rule, testing the lowest range first lets later branches assume it has already been ruled out.",
+          "Zero, None and empty containers all test false. Decide whether they mean the same thing in your problem. A score of zero is a real observation; use ^value is None^ when only a missing value should be skipped."
+        ]
+      },
+      {
+        "heading": "Iteration and state",
+        "paras": [
+          "A ^for^ loop obtains successive values from an iterable. A ^while^ loop repeats while its condition remains true and needs a state change that moves it toward termination. In ^range(2, 8, 2)^ the stop is excluded, so the values are 2, 4 and 6. Choose your initial state so an empty input already has a sensible answer.",
+          "For a running sum, the invariant is “total equals the sum of items visited so far.” Before processing anything the total is zero. Adding one value preserves the statement. At the end it describes the answer for the whole input."
+        ]
+      },
+      {
+        "heading": "Stopping, skipping and returning",
+        "paras": [
+          "^continue^ skips the remainder of the current iteration. ^break^ exits the nearest loop. ^return^ exits the whole function, including any enclosing loops. Use an early return when the first match determines the result. Place a fallback return after the loop so that an early non-match does not prevent later items from being considered."
+        ]
+      },
+      {
+        "heading": "Comprehensions and nested loops",
+        "paras": [
+          "Read ^[n*n for n in values if n > 0]^ in the order “take each n, keep it if positive, produce its square.” The expression before ^for^ describes the output item. A nested comprehension can build a matrix: each iteration of the outer loop must create a fresh row.",
+          "A filter can shrink the result, a transform generally preserves its length, and an accumulator can turn many inputs into one answer. Before writing the loop, predict the output shape. It often exposes a misplaced append or an incorrect indentation level."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "First over budget",
+        "For costs [2, 3, 1] with budget 5, the running totals are 2, 5 and 6. Equality is allowed, so the first excess occurs at index 2. Checking before adding the current cost would report the wrong position."
+      ],
+      [
+        "Longest positive streak",
+        "For [1, 2, 0, 3], the active streak becomes 1, 2, 0 and 1. A separate maximum remembers 2 even after zero resets the active streak."
+      ]
+    ],
+    "checks": [
+      [
+        "When is a return inside a search loop correct?",
+        "Return when a matching item proves the answer. Put the missing-item result after the loop, once every item has been considered."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Make the computer choose",
+        "paras": [
+          "A condition asks a yes-or-no question. The expression score >= 60 evaluates to True or False. An if statement uses that answer to decide whether to execute the indented block. The colon starts the block; indentation shows which instructions belong to it. An else block handles the remaining case.",
+          "A for loop repeats the indented instructions once for each item in order. Here the first score misses the cutoff, the second is exactly on it and the third exceeds it. Read one iteration at a time before trying to predict the entire output."
+        ],
+        "code": "for score in [59, 60, 82]:\n    if score >= 60:\n        print(\"pass\")\n    else:\n        print(\"retry\")",
+        "challenge": "How many lines would print if the list were empty? What changes if the comparison is strictly greater than 60?",
+        "answer": "An empty list produces zero iterations and zero lines. A strict comparison changes the result for 60 alone; the other two scores stay on the same side of the boundary.",
+        "output": "retry\npass\npass"
+      },
+      {
+        "heading": "State the invariant before the loop",
+        "paras": [
+          "To recognize a run of events, distinguish what is true at the current position from what has ever been true. In a longest-streak calculation, current measures the suffix ending here and best measures the most successful suffix seen so far. Resetting both when a bad day appears would lose historical information.",
+          "A proof by induction checks the transition once. Initially both lengths are zero. Reading a positive value extends the suffix by one, while any other value ends it. Taking the maximum updates the history. These statements then hold for the longer prefix, including the final prefix containing the entire input."
+        ],
+        "code": "current = best = 0\nfor value in [1, 4, 0, 2]:\n    current = current + 1 if value > 0 else 0\n    best = max(best, current)\n    print(value, current, best)",
+        "challenge": "Which test catches a program that returns current instead of best?",
+        "answer": "Choose data whose longest streak ends before the sequence does, such as [2, 3, 0]. The correct result is 2 while the final current is 0.",
+        "output": "1 1 1\n4 2 2\n0 0 2\n2 1 2"
+      },
+      {
+        "heading": "Prove a two-pointer scan is linear",
+        "paras": [
+          "Find the longest consecutive stretch whose sum stays within a budget. With nonnegative costs, extending the right edge can only increase the sum. Removing the left edge can only decrease it. Once a left endpoint is too expensive it cannot become useful again for any later right endpoint. This monotonic property justifies discarding it permanently.",
+          "Although there is a while inside a for, each item enters the window once and leaves at most once. The total number of removal steps across the whole input is at most its length. This aggregate argument establishes linear time. A negative budget would invalidate the empty-window stopping condition in this implementation."
+        ],
+        "code": "costs, budget = [2, 1, 3, 1, 1], 5\nleft = total = best = 0\nfor right, cost in enumerate(costs):\n    total += cost\n    while total > budget:\n        total -= costs[left]\n        left += 1\n    best = max(best, right - left + 1)\nprint(best)",
+        "challenge": "Give a counterexample if negative costs become legal. Which part of the proof fails?",
+        "answer": "For [6, -2] and budget 5, the first 6 gets evicted, although both values together total 4. A future negative value can make a discarded starting position valid again.",
+        "output": "3"
+      }
+    ]
+  },
+  "3": {
+    "title": "Text as characters, tokens and patterns",
+    "intro": "The string you display, the bytes you store and the tokens you search can have different lengths. Text processing starts by choosing the appropriate representation for the question.",
+    "sections": [
+      {
+        "heading": "Strings and slices",
+        "paras": [
+          "A Python ^str^ is an immutable sequence of Unicode code points. Indexing extracts a one-character string; slicing creates a string for a range. Negative indices count from the end, and the stop position is excluded. Calling ^word.lower()^ produces a new string, so save the result if later comparisons should use it.",
+          "A character that appears as one symbol on screen can consist of multiple code points. An accented letter may use one precomposed code point or a base letter followed by a combining mark. The byte length after UTF-8 encoding can differ from both the displayed character count and ^len(text)^."
+        ]
+      },
+      {
+        "heading": "Splitting, joining and normalization",
+        "paras": [
+          "^text.split()^ treats runs of whitespace as separators. ^text.split(',')^ splits at literal commas and can preserve empty fields, so it answers a different question. Rejoining whitespace-separated words with a single space creates a useful canonical form for search.",
+          "Define what should count as equivalent. ^casefold()^ is suited to case-insensitive comparisons and can expand one code point into several. Unicode normalization can align equivalent spellings. Removing accents changes meaning in some languages, so apply it only when the matching rule calls for it."
+        ]
+      },
+      {
+        "heading": "Choosing a pattern",
+        "paras": [
+          "Literal methods such as ^startswith^ and ^find^ work well for a fixed target. Regular expressions describe families of targets. A character class selects allowed characters, a quantifier repeats the preceding unit, and groups capture portions of a match. Use a raw Python string for a pattern containing backslashes so string escaping does not obscure the pattern.",
+          "Use ^re.fullmatch^ to validate an entire field and ^re.findall^ to collect matches inside a longer text. Ordinary matches advance beyond the matched text. To find overlaps such as “ana” twice in “banana”, test each possible starting position."
+        ]
+      },
+      {
+        "heading": "Encoding and reconstruction",
+        "paras": [
+          "Encoding turns text into bytes using a named encoding. Decoding reverses that transformation when the bytes are valid for that encoding. For text assembled piece by piece, collect fragments in a list and join once. Validate a transformation with empty text, repeated separators and a non-ASCII example."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Whitespace normalizer",
+        "Splitting a space-padded phrase produces just the words. Joining inserts exactly one separator between words and none at either edge. With no words the join yields the empty string."
+      ],
+      [
+        "Find overlapping matches",
+        "In 'banana', 'ana' begins at indices 1 and 3. Moving the search position forward by the full length after the first match would skip the second start."
+      ]
+    ],
+    "checks": [
+      [
+        "Does len('é') necessarily equal its UTF-8 byte length?",
+        "For the precomposed letter Python counts one code point. UTF-8 uses two bytes. Use len(text.encode('utf-8')) for the byte count."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Read and build a piece of text",
+        "paras": [
+          "Quotes tell Python that characters are text. The quotes are delimiters and do not appear when you print the string. Positions start at zero; name[0] reads the first character. A slice with two indices starts at the first index and stops just before the second. The plus operator joins two strings.",
+          "A string method such as strip returns a value. Calling it on a name does not overwrite what that name refers to. Save the returned value, then index it, so a leading space does not accidentally become the first letter on a badge."
+        ],
+        "code": "raw = \"  Ada  \"\nname = raw.strip()\nprint(name[0], name[1:3])\nprint(\"Hello, \" + name)",
+        "challenge": "How could this example fail for text containing only spaces?",
+        "answer": "After stripping, the string is empty. Indexing position zero raises IndexError. Check whether name is nonempty first; a slice such as name[:1] is also defined for an empty string.",
+        "output": "A da\nHello, Ada"
+      },
+      {
+        "heading": "Specify what counts as the same spelling",
+        "paras": [
+          "Two sequences of Unicode code points can display the same accented letter. A binary comparison, a dictionary key or a substring search can distinguish those sequences. Normalizing both operands to NFC creates consistent canonical representations. Case folding adds a separate policy for case-insensitive keys and can change length.",
+          "Keep the original spelling for display and a derived key for lookup. Applying normalization only to incoming queries leaves differently encoded keys in the index. Avoid using indices from a transformed string to highlight the original without an explicit mapping between positions."
+        ],
+        "code": "import unicodedata\na, b = \"é\", \"e\\u0301\"\nprint(len(a), len(b), a == b)\nkey = lambda s: unicodedata.normalize(\"NFC\", s).casefold()\nprint(key(a) == key(b))",
+        "challenge": "Why keep both the label and its lookup key in an address book?",
+        "answer": "The key answers a matching question; the original label preserves a person's chosen spelling. Multiple labels may intentionally map to one key, so choose whether lookup yields a list or reports ambiguity.",
+        "output": "1 2 False\nTrue"
+      },
+      {
+        "heading": "Match overlaps without rescanning the prefix",
+        "paras": [
+          "When a partial substring match fails, some of its matched suffix may already be the beginning of the pattern. A prefix table stores the length of the longest proper prefix that is also a suffix for each pattern prefix. Following that table reuses information while advancing through the text only once.",
+          "For pattern aba the table is [0, 0, 1]. After a full match, retaining one matched character allows the final a of one occurrence to start the next. The search below uses that precomputed table for this specific pattern. A general implementation also builds the table using the same fallback rule."
+        ],
+        "code": "text, pattern, prefix = \"ababa\", \"aba\", [0, 0, 1]\nj = 0\nfor i, ch in enumerate(text):\n    while j and ch != pattern[j]:\n        j = prefix[j - 1]\n    if ch == pattern[j]:\n        j += 1\n    if j == len(pattern):\n        print(i - j + 1)\n        j = prefix[j - 1]",
+        "challenge": "How would you search text arriving in chunks? Which state must survive between chunks?",
+        "answer": "Carry the prefix table, the matched length j, and the absolute number of characters read. Resetting j at each chunk boundary would miss a match divided across chunks. Handle the empty-pattern convention separately.",
+        "output": "0\n2"
+      }
+    ]
+  },
+  "4": {
+    "title": "Choosing a collection by its behavior",
+    "intro": "Before reaching for a container, ask four things: does order matter, can values repeat, will you look them up by position or by key, and should the contents change?",
+    "sections": [
+      {
+        "heading": "Sequences and identity",
+        "paras": [
+          "A list is a mutable ordered sequence. A tuple fixes its sequence of references and is a good representation for a coordinate or a small record. A tuple can still refer to a mutable list. Assigning ^b = a^ makes another name for the same object; it does not copy the contents.",
+          "A slice or ^list.copy()^ makes a new outer list. If both lists contain references to the same inner list, mutating that inner list is visible through both. Construct independent rows with a comprehension when building a matrix."
+        ]
+      },
+      {
+        "heading": "Membership, keys and ordering",
+        "paras": [
+          "A set stores distinct hashable values. A dictionary maps hashable keys to values and preserves insertion order. A tuple can be a key when each component is hashable. Lists cannot be keys because their contents can change. Use a set for membership and a list for the output when first occurrence order matters.",
+          "Dictionary lookup has expected constant-time cost, while scanning a list generally takes time proportional to its length. Building a lookup table costs memory and one pass. That trade pays off when you need many lookups against the same data."
+        ]
+      },
+      {
+        "heading": "Grouping, counting and combining",
+        "paras": [
+          "To group by a key, start a bucket on the first occurrence and append subsequent values to it. For counts, ^counts.get(key, 0) + 1^ handles the first and later items with one rule. A join uses a shared key to align rows from two sources. Decide how missing and repeated keys affect the output before building the index."
+        ]
+      },
+      {
+        "heading": "Shape and boundary cases",
+        "paras": [
+          "Flattening one level transforms rows into a sequence of cells. Transposing exchanges row and column indices. ^zip(*rows)^ stops at the shortest row, so rectangularity matters. For ragged inputs choose a rule such as padding with None or skipping absent cells. Include a present zero when zero is legitimate data."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Rotate a list",
+        "For [1, 2, 3] and k=1, the final one-item slice is [3]. Put it before [1, 2] to obtain [3, 1, 2]. Reducing k modulo length also handles negative and oversized rotations."
+      ],
+      [
+        "Invert groups",
+        "If two dictionary keys map to the same value, swapping key and value directly loses one entry. A bucket of keys preserves both. Sort each bucket when the required result is independent of input order."
+      ]
+    ],
+    "checks": [
+      [
+        "Which collection would you use to count repeated votes and why?",
+        "Use a dictionary from candidate to integer count, or collections.Counter. A set would preserve who received votes but discard how many."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Store more than one value",
+        "paras": [
+          "A list keeps a sequence in order. Square brackets around comma-separated values construct it; brackets after its name select an item by position. A dictionary associates a key with a value. Use a list when the question asks for the next item in a queue and a dictionary when it asks for the price of a named item.",
+          "Notice the two lookups below. First choose the item at position zero in the order. Then use that item's name as the key in the price table. Appending changes the existing list, so the later length includes the new item."
+        ],
+        "code": "order = [\"tea\", \"rice\"]\nprices = {\"tea\": 3, \"rice\": 5}\nprint(prices[order[0]])\norder.append(\"tea\")\nprint(len(order))",
+        "challenge": "If an order contains tea twice, would converting it to a set before totaling the bill preserve the total?",
+        "answer": "No. The set records membership but discards multiplicity. Either process every position or count how often each item occurs and multiply by its price.",
+        "output": "3\n3"
+      },
+      {
+        "heading": "Reason about shared references",
+        "paras": [
+          "Containers hold references. Repeating a list that contains a mutable row replicates the reference, so editing one apparent row can alter another. A shallow copy of the outer container also keeps the same inner objects. This matters when building grids, adjacency lists and batches of records.",
+          "Draw a box for each distinct list and an arrow for each reference. In the first construction both outer positions point to one box. In the comprehension a new inner list is constructed on every iteration. The two representations look equal before mutation but have different behavior."
+        ],
+        "code": "shared = [[0, 0]] * 2\nindependent = [[0, 0] for _ in range(2)]\nshared[0][0] = independent[0][0] = 7\nprint(shared)\nprint(independent)",
+        "challenge": "Would list(shared) fix the alias between its rows?",
+        "answer": "No. It creates another outer list pointing to those same inner rows. Construct independent rows initially or explicitly copy the inner structure to the depth your ownership contract needs.",
+        "output": "[[7, 0], [7, 0]]\n[[7, 0], [0, 0]]"
+      },
+      {
+        "heading": "Build an index with an explicit duplicate policy",
+        "paras": [
+          "A join can scan the entire right table for every left record, or build a key-to-rows index once. The second approach costs memory proportional to the indexed rows. With ordinary hash behavior it takes time proportional to both input sizes plus the number of emitted matches. Output size matters: a single frequent key can produce many pairs.",
+          "Mapping a key directly to one row silently chooses a last-write policy. If duplicates represent distinct events, accumulate a bucket instead. Iterate the left input to preserve its order and append right rows to buckets in arrival order to make the ordering of matches reproducible."
+        ],
+        "code": "right = [(\"a\", 2), (\"a\", 5), (\"b\", 8)]\nindex = {}\nfor key, value in right:\n    index.setdefault(key, []).append(value)\npairs = [(k, v) for k in [\"a\", \"a\", \"x\"] for v in index.get(k, [])]\nprint(pairs)",
+        "challenge": "Two tables each contain 1,000 rows with the same key. Can an index make emitting every joined pair linear in the input sizes?",
+        "answer": "There are one million output pairs. An index avoids needless searching but cannot remove the cost of emitting them. If only a count or total is required, pre-aggregate by key before joining.",
+        "output": "[('a', 2), ('a', 5), ('a', 2), ('a', 5)]"
+      }
+    ]
+  },
+  "5": {
+    "title": "How a function call works",
+    "intro": "A function lets you name a calculation, test it with small inputs and reuse it inside a larger problem. Trace a call by binding each argument to a parameter, stepping through its body and following the returned value back to the caller.",
+    "sections": [
+      {
+        "heading": "Inputs, outputs and side effects",
+        "paras": [
+          "Parameters are local names. On a call they refer to the objects supplied by the caller. Rebinding a parameter changes that local name. Mutating a shared list changes the object the caller can see. Decide whether your function should return a new list or intentionally modify the one it receives.",
+          "A return statement sends a value back and ends that call. Printing sends characters to an output stream. Falling off the end of a function returns None, even if you printed a correct-looking number along the way."
+        ]
+      },
+      {
+        "heading": "Signatures and defaults",
+        "paras": [
+          "Positional arguments bind by position. Keyword arguments bind by name. A star in a signature can mark the remaining parameters as keyword-only. A helper with ^*values^ collects extra positional arguments into a tuple. At a call site, the same star unpacks an iterable into separate arguments.",
+          "Default expressions are evaluated when the function is defined. A mutable default list can therefore accumulate values across calls. Use a None default and create a fresh list in the body when each caller needs independent state."
+        ]
+      },
+      {
+        "heading": "Scope, closures and decorators",
+        "paras": [
+          "A nested function can read names from an enclosing function after that outer call returns. A multiplier factory can capture a different factor in each call. To rebind an enclosing local variable, declare it nonlocal. A decorator wraps a callable and can count or time calls before forwarding arguments and returning the result."
+        ]
+      },
+      {
+        "heading": "Recursive reasoning",
+        "paras": [
+          "State a base case with an immediate answer, then reduce a larger input to smaller instances. For a nested list, a scalar contributes one leaf and a list contributes the sum of its children's counts. This rule naturally gives zero for an empty list. Memoization helps when different paths revisit the same subproblem. It adds storage and requires an appropriate cache key."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Capture a multiplier",
+        "The outer call binds k once. Every invocation of the returned function reads that same binding. Applying the closure to 1 and 4 with k=3 yields 3 and 12."
+      ],
+      [
+        "Memoized Fibonacci",
+        "Computing F(5) asks for F(4) and F(3). The F(4) branch also needs F(3). Once F(3) is cached, the second request becomes a lookup."
+      ]
+    ],
+    "checks": [
+      [
+        "Why does returning inside a recursive helper not immediately end the top-level call?",
+        "Each call has its own frame. Its result goes back to its caller, which can combine it with other results before returning."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Give a calculation a name",
+        "paras": [
+          "A function packages instructions so you can call them with different values. The def line gives the function a name and lists the names it receives. The indented body runs when someone calls it. The expression following return is the value that takes the place of the call.",
+          "In the example the first call binds price to 4 and count to 3. Those bindings belong to that call alone. Reading the expression from the inside out shows that print receives 12, not the function itself."
+        ],
+        "code": "def subtotal(price, count):\n    return price * count\n\nprint(subtotal(4, 3))\nprint(subtotal(4, 1))",
+        "challenge": "What happens if you change return to print inside subtotal but leave the outer print in place?",
+        "answer": "Each call prints the product inside the function, then returns None implicitly. The outer print displays that None on another line.",
+        "output": "12\n4"
+      },
+      {
+        "heading": "Distinguish a captured binding from a saved value",
+        "paras": [
+          "A closure can outlive the call or loop that created it. Looking up a free variable happens when the inner function runs. Creating three functions inside a loop therefore does not necessarily give each one a private copy of the loop variable.",
+          "A factory call creates a fresh local binding for each function. An alternative is a default argument evaluated at definition time. Both techniques can capture a reference to a mutable object, so they do not imply a deep snapshot of its contents."
+        ],
+        "code": "def build():\n    late = [lambda: i for i in range(3)]\n    early = [lambda i=i: i for i in range(3)]\n    return [f() for f in late], [f() for f in early]\n\nprint(build())",
+        "challenge": "Predict what would change if you called each late function during its creating iteration.",
+        "answer": "It would see the current i. In the example, all three calls are delayed until the comprehension has finished and its shared binding holds 2.",
+        "output": "([2, 2, 2], [0, 1, 2])"
+      },
+      {
+        "heading": "Choose the right subproblem for a cache",
+        "paras": [
+          "Memoization works when calls with the same key have the same answer. The key must include every part of the input that affects the result. In a path-counting recurrence a position alone may be insufficient if the answer also depends on remaining moves. Unbounded caching saves repeated computation at the cost of retained keys and values.",
+          "Count the number of distinct states, then the work per state. For climbing n steps by jumps of one or two, there are n+1 nonnegative heights and at most two dependencies per height. An iterative version can retain only the two most recent answers and avoid recursion-depth limits."
+        ],
+        "code": "from functools import lru_cache\n@lru_cache(None)\ndef ways(n):\n    if n < 2:\n        return 1\n    return ways(n - 1) + ways(n - 2)\n\nprint(ways(5), ways.cache_info().currsize)",
+        "challenge": "Why is caching a function that reads a changing global price table by product ID alone unsafe?",
+        "answer": "The product ID can stay the same while the price changes. Include a version in the key, invalidate entries when the table changes, or pass an immutable snapshot to a calculation with a suitable cache lifetime.",
+        "output": "8 6"
+      }
+    ]
+  },
+  "6": {
+    "title": "Objects as state with behavior",
+    "intro": "A wallet has a balance and rules for changing it. A class lets you keep those rules next to the data so every operation goes through the same checks.",
+    "sections": [
+      {
+        "heading": "Classes and instances",
+        "paras": [
+          "A class describes how instances behave. Calling the class creates an instance and ordinarily initializes its attributes through ^__init__^. In an instance method, ^self^ refers to the receiving object. Two wallet instances can use the same method while holding different balances.",
+          "Use instance attributes for per-object state. A class attribute is shared until an instance shadows it. A mutable class-level list can accidentally collect data from every instance. Create it inside the initializer when it belongs to just one object."
+        ]
+      },
+      {
+        "heading": "Methods and interfaces",
+        "paras": [
+          "An instance method reads or updates one object. A classmethod receives the class and can construct an instance from another representation, such as a coordinate string. A staticmethod groups a helper with the class while taking neither an instance nor the class as an implicit argument. A property exposes a computed value with attribute syntax."
+        ]
+      },
+      {
+        "heading": "Composition and inheritance",
+        "paras": [
+          "A library can contain shelves, and each shelf can contain books. Composition models these ownership relationships. Inheritance lets a specialized class reuse or override behavior from a parent. Polymorphism is the ability to call the same operation on different objects, such as asking each shape for its area without branching on its type."
+        ]
+      },
+      {
+        "heading": "Python's data model",
+        "paras": [
+          "Special methods connect objects to built-in operations. ^len(x)^ uses the length protocol, ^x + y^ invokes arithmetic behavior, and ^value in group^ asks about membership. Equality expresses whether values should compare alike; identity expresses whether two names refer to the very same object. Hashable objects that compare equal must have equal hashes."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Wallet balance",
+        "With balance 5, a change of −8 fails the proposed-balance check and leaves the wallet at 5. A subsequent change of +2 succeeds. The final value records only accepted operations."
+      ],
+      [
+        "Vector addition",
+        "Add corresponding coordinates and construct a new vector. The two input vectors can then still be used with their original coordinates."
+      ]
+    ],
+    "checks": [
+      [
+        "Where should you initialize a shelf's list of books?",
+        "In the instance initializer. That gives each shelf its own list and prevents changes on one shelf from appearing on another."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Build two objects that remember different things",
+        "paras": [
+          "A class defines a type of object. In the constructor below, self refers to the particular counter being initialized. The dot in self.value means that value belongs to that instance. Calling a method automatically supplies the instance as its first argument.",
+          "Follow the two creations separately. They both start at zero, but incrementing a changes only the attribute stored on a. If you instead assigned b = a, the two names would identify the same counter."
+        ],
+        "code": "class Counter:\n    def __init__(self):\n        self.value = 0\n    def add(self):\n        self.value += 1\n\na, b = Counter(), Counter()\na.add()\nprint(a.value, b.value)",
+        "challenge": "How can a method change a counter without returning the new number?",
+        "answer": "It can modify self.value. A later read observes the updated state even though the method implicitly returned None.",
+        "output": "1 0"
+      },
+      {
+        "heading": "Give an object an invariant",
+        "paras": [
+          "An invariant is a condition valid instances maintain after construction and every public operation. For a wallet, decide whether an empty initial balance is valid, whether negative deposits are allowed and what must happen when a withdrawal fails. Check the proposed transition before changing the stored balance.",
+          "Separating validation from mutation prevents a rejected call from leaving a half-updated object. In the example a boolean tells the caller whether a transaction was accepted. Raising an exception would also be possible, but callers would need a different contract."
+        ],
+        "code": "class Wallet:\n    def __init__(self):\n        self.balance = 0\n    def apply(self, change):\n        candidate = self.balance + change\n        if candidate < 0:\n            return False\n        self.balance = candidate\n        return True\n\nwallet = Wallet()\nprint(wallet.apply(4), wallet.apply(-5), wallet.balance)",
+        "challenge": "What should a test assert after a refused withdrawal besides the returned flag?",
+        "answer": "Check the wallet's balance. A method can correctly signal refusal yet still have accidentally mutated the original state.",
+        "output": "True False 4"
+      },
+      {
+        "heading": "Equality and hashing are one contract",
+        "paras": [
+          "Dictionaries first use a key's hash to locate candidate entries and then test equality. Equal keys must have equal hashes. If an equality-relevant field changes after insertion, a subsequent lookup may search the wrong location. Treat keys as stable values throughout their time in a mapping.",
+          "A frozen dataclass is useful when its fields are themselves suitable stable values. It prevents ordinary field reassignment but does not recursively freeze mutable objects held inside it. Decide whether an object represents identity, such as a session, or a value, such as a coordinate, before defining equality."
+        ],
+        "code": "from dataclasses import dataclass\n@dataclass(frozen=True)\nclass Point:\n    x: int\n    y: int\n\nlabels = {Point(1, 2): \"home\"}\nprint(labels[Point(1, 2)])",
+        "challenge": "Would adding a list of mutable tags to Point be harmless if you kept frozen=True?",
+        "answer": "No. The list could still mutate and is unhashable under the usual generated value hash. Exclude irrelevant metadata from comparison deliberately, or store immutable equality-relevant data such as a tuple of strings.",
+        "output": "home"
+      }
+    ]
+  },
+  "7": {
+    "title": "Consuming streams one item at a time",
+    "intro": "A generator can process the first few items of a long sequence without building the rest. To use it confidently, track which object remembers the current position.",
+    "sections": [
+      {
+        "heading": "Iterable or iterator",
+        "paras": [
+          "A list is iterable: asking for an iterator starts a traversal. An iterator advances on each ^next^ and raises StopIteration when exhausted. Two independent iterators over one list have independent positions. Two names for the same iterator share one position, so consuming from one advances both."
+        ]
+      },
+      {
+        "heading": "Generator execution",
+        "paras": [
+          "Calling a function containing ^yield^ creates a generator. Its body starts when the first value is requested. Yield pauses execution and retains local variables; the next request resumes just after the yield. ^yield from^ delegates iteration to another iterable. This is a concise way to flatten one level without allocating an intermediate list."
+        ]
+      },
+      {
+        "heading": "Combining operations",
+        "paras": [
+          "^islice^ takes a finite portion of a stream, ^chain^ concatenates streams and ^accumulate^ keeps a running result. Pairing a potentially infinite cycle with a finite limit makes the result consumable. Be aware that converting the entire stream to a list forces evaluation and stores every result. "
+        ]
+      },
+      {
+        "heading": "Alignment and grouping",
+        "paras": [
+          "^zip^ stops at the shortest input. Choose ^zip_longest^ if missing positions need explicit padding. ^groupby^ groups adjacent equal keys; separated occurrences form different groups unless you first sort by the key. Its group iterators share their source, so consume or materialize a group before advancing to the next. ^tee^ can buffer items when consumers advance at different speeds."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Take a prefix",
+        "An iterator over [1, 2, 3] yields 1 and 2 to a two-item slice. Its next available item is 3. Recreating an iterator from the list starts a fresh traversal."
+      ],
+      [
+        "Running maxima",
+        "The accumulator starts at the first value. On [2, 1, 4, 3], taking the larger of the current maximum and next value yields [2, 2, 4, 4]."
+      ]
+    ],
+    "checks": [
+      [
+        "What happens if you convert a finite generator to a list twice?",
+        "The first conversion consumes the remaining values. The second typically sees an exhausted generator and produces an empty list."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Watch an iterator move",
+        "paras": [
+          "Iteration means requesting the next item until a sequence ends. A list stores all its items at once. Calling iter on it creates an object that remembers a current position. Each next advances that position. A default second argument supplies a value when the iterator has run out.",
+          "Trace the three calls below. The list still contains both colors when the iterator reaches its end. You could create another iterator over the list, but creating an iterator from an existing iterator generally returns that iterator at its current position."
+        ],
+        "code": "colors = [\"red\", \"blue\"]\ncursor = iter(colors)\nprint(next(cursor))\nprint(next(cursor))\nprint(next(cursor, \"finished\"))",
+        "challenge": "If you assign other = cursor before the first next, will other have its own position?",
+        "answer": "No. Both names refer to one iterator. Asking either name for an item advances that same position.",
+        "output": "red\nblue\nfinished"
+      },
+      {
+        "heading": "Perform useful work before the input ends",
+        "paras": [
+          "A generator function suspends at yield and retains local variables. This lets a consumer stop after a prefix while the producer leaves the rest untouched. Memory use depends on both parties: a generator with a huge internal buffer or a caller collecting every result can still use substantial memory.",
+          "The example exaggerates the length of the source. Only three elements need to pass through the square operation. Iterator pipelines work particularly well when stages produce results from a bounded amount of past information."
+        ],
+        "code": "from itertools import islice\ndef squares(numbers):\n    for n in numbers:\n        yield n * n\n\nstream = squares(range(1_000_000))\nprint(list(islice(stream, 3)))\nprint(next(stream))",
+        "challenge": "Could you produce globally sorted results from an arbitrary unsorted stream with the same early-output guarantee?",
+        "answer": "Generally no. A value arriving last might be smaller than every earlier value. Sorting needs additional assumptions, storage or an external sorting strategy.",
+        "output": "[0, 1, 4]\n9"
+      },
+      {
+        "heading": "Bound buffering in a streaming window",
+        "paras": [
+          "For a moving average of width k, the outgoing value must be available when a new value arrives. A deque stores just the last k items and a running sum avoids re-adding the entire window. Emit a value only after a full window exists. The resulting memory bound is proportional to k even for an input that never finishes.",
+          "If two consumers of one stream advance at different speeds, tee may buffer the difference in their positions. Bounded buffering needs an explicit agreement about lag, backpressure or dropping old data. Laziness alone offers no such guarantee."
+        ],
+        "code": "from collections import deque\ndef means(source, k):\n    window, total = deque(), 0\n    for v in source:\n        window.append(v)\n        total += v\n        if len(window) > k:\n            total -= window.popleft()\n        if len(window) == k:\n            yield total / k\n\nprint(list(means(iter([2, 6, 4, 8]), 2)))",
+        "challenge": "What changes when k exceeds the finite stream length? How would you handle k=0?",
+        "answer": "No full window exists, so the result is empty. Specify positive k and reject zero explicitly at the interface rather than accidentally dividing by zero.",
+        "output": "[4.0, 5.0, 6.0]"
+      }
+    ]
+  },
+  "8": {
+    "title": "Moving data between Python and files",
+    "intro": "A file stores bytes. Your program supplies interpretations such as UTF-8 text, a CSV table or a sequence of JSON records. Keeping those layers distinct makes file processing easier to test.",
+    "sections": [
+      {
+        "heading": "Paths and resources",
+        "paras": [
+          "A path describes a location. Inspecting its name, parent or suffix does not require reading file contents. PurePath can manipulate path syntax without touching storage. Opening a file acquires a resource; a with block closes it when the block ends, including when an exception interrupts processing."
+        ]
+      },
+      {
+        "heading": "Text, bytes and position",
+        "paras": [
+          "Read text with an explicit encoding when the file format specifies it. A text stream yields strings and a binary stream yields bytes. Reading advances a cursor. After writing a temporary file, rewind it with ^seek(0)^ before reading it back. ^StringIO^ gives a string a file-like interface so you can test parsing without creating files."
+        ]
+      },
+      {
+        "heading": "Rows and records",
+        "paras": [
+          "CSV allows quoted delimiters and newline characters inside fields. A CSV reader knows these rules; splitting a line at every comma does not. DictReader associates values with header names, and you still need to convert numeric fields explicitly. JSON encodes a tree of supported values; decoding turns true and null into Python True and None."
+        ]
+      },
+      {
+        "heading": "Choosing an access pattern",
+        "paras": [
+          "Reading one line at a time can keep memory bounded for large logs. JSON Lines supports independent records per line; a pretty-printed JSON object may span many lines. Pick a policy for blank lines, malformed rows and missing columns. Keep parsing separate from aggregation so a failing record can be diagnosed on its own."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Delimited column",
+        "The header establishes a mapping from column name to position. A semicolon inside a quoted field belongs to its value. Let DictReader find the boundaries before extracting the named field."
+      ],
+      [
+        "Temporary file round trip",
+        "After the write loop the cursor is at the end. Rewinding before iteration lets the same handle read every stored line, including one created from an empty string."
+      ]
+    ],
+    "checks": [
+      [
+        "Why can a string with four characters occupy five bytes?",
+        "A UTF-8 character such as é occupies two bytes. Byte length measures encoded storage, while Python string length counts code points."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Read text one line at a time",
+        "paras": [
+          "A file-like object keeps track of where the next read begins. StringIO lets us practice on a string before working with a disk file. The characters backslash and n in a Python string literal can represent a newline. Iterating over the stream returns successive lines, usually including their line endings.",
+          "The with statement establishes the lifetime of the open stream. The loop runs inside that lifetime. Strip just the trailing newline when leading spaces or other whitespace belong to the data."
+        ],
+        "code": "from io import StringIO\nwith StringIO(\"tea\\nrice\\n\") as stream:\n    for line in stream:\n        print(line.rstrip(\"\\n\").upper())",
+        "challenge": "How would strip() change a line that begins with two meaningful spaces?",
+        "answer": "It would remove those spaces as well. Use a targeted operation when the format distinguishes content from its line terminator.",
+        "output": "TEA\nRICE"
+      },
+      {
+        "heading": "Decode structure before interpreting values",
+        "paras": [
+          "Delimited text can contain the delimiter inside a quoted field. A line split at every comma cannot distinguish a separator from part of a product name. A CSV parser reconstructs logical records first; only then should the program convert quantities, check required fields and aggregate them.",
+          "Separate errors by layer. Invalid bytes for the stated encoding are different from malformed CSV, a missing header or a quantity outside an allowed range. Report enough record context to locate the failure while preserving the original input for investigation."
+        ],
+        "code": "import csv\nfrom io import StringIO\ntext = 'item,qty\\n\"tea, mint\",2\\nrice,3\\n'\nrows = list(csv.DictReader(StringIO(text)))\nprint(rows[0][\"item\"])\nprint(sum(int(row[\"qty\"]) for row in rows))",
+        "challenge": "Why is counting physical lines an unreliable way to count CSV records?",
+        "answer": "A quoted field can contain a newline. Record boundaries have to be recognized by the CSV parser using the format's quoting rules.",
+        "output": "tea, mint\n5"
+      },
+      {
+        "heading": "Design a replacement that survives interruption",
+        "paras": [
+          "Opening an existing file for writing can truncate it before the new data is ready. For a whole-file update, write a temporary file on the same filesystem, finish and close it, then replace the destination. Other readers opening the destination should see the former or the new file where the filesystem provides atomic replacement.",
+          "Atomic visibility is distinct from power-loss durability or coordination among writers. Flushing a language buffer alone does not promise durable storage. Two concurrent writers can each perform a correct replacement yet lose one another's updates. Choose the guarantee you need before adding synchronization, persistence barriers or a transaction-capable store."
+        ],
+        "code": "import os\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\nwith TemporaryDirectory() as folder:\n    target = Path(folder) / \"count.txt\"\n    draft = Path(folder) / \"count.tmp\"\n    target.write_text(\"4\", encoding=\"utf-8\")\n    draft.write_text(\"5\", encoding=\"utf-8\")\n    os.replace(draft, target)\n    print(target.read_text(encoding=\"utf-8\"))",
+        "challenge": "Two writers both read 4, calculate 5 and atomically replace the file. Why can one increment disappear?",
+        "answer": "The read-modify-write sequence was not serialized. Protect the entire operation with appropriate coordination, or use a database transaction that increments the stored value atomically.",
+        "output": "5"
+      }
+    ]
+  },
+  "9": {
+    "title": "Asking questions of relational tables",
+    "intro": "A table contains rows with named columns. SQL describes which rows and values should appear in a result, while the database chooses how to carry out that request.",
+    "sections": [
+      {
+        "heading": "Filtering and projection",
+        "paras": [
+          "SELECT chooses output expressions, FROM identifies source tables and WHERE filters individual rows. A result has no guaranteed order without ORDER BY. If ties matter, include another ordering key. Use parameter placeholders for data values and pass the arguments separately from the SQL text."
+        ]
+      },
+      {
+        "heading": "Grouping and nulls",
+        "paras": [
+          "GROUP BY creates one group per key combination. Aggregate functions such as SUM and AVG summarize groups. WHERE filters rows before grouping; HAVING filters the resulting groups. COUNT(*) counts rows while COUNT(column) counts non-null values. A missing value does not compare equal through ordinary equality: use IS NULL when testing for it."
+        ]
+      },
+      {
+        "heading": "Joins and cardinality",
+        "paras": [
+          "A join matches rows according to a condition. An inner join retains matches; a left join preserves every left row and supplies nulls for missing right values. If a key appears twice on each side, it produces four matched pairs. Before summing after a join, check whether the match cardinality multiplies your quantities."
+        ]
+      },
+      {
+        "heading": "Windows and transactions",
+        "paras": [
+          "A window function computes over related rows while preserving each row in the output. Partitioning restarts the calculation for each group. Ordering and the window frame determine which rows contribute to a running sum. A transaction groups writes so they can be committed together or rolled back. An in-memory SQLite database lets you practice these ideas using Python tuples and parameterized inserts."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Having duplicates",
+        "Group rows by name, then retain groups whose count exceeds one. A WHERE condition on a single row cannot tell how many other rows share its name."
+      ],
+      [
+        "Rank ties",
+        "For scores [7, 9, 7, 4], descending dense ranks are [2, 1, 2, 3] in input order. The score ordering assigns ranks; the final ordering restores the original rows."
+      ]
+    ],
+    "checks": [
+      [
+        "Which count includes a row whose measured value is missing?",
+        "COUNT(*) includes it. COUNT(value) skips that row when value is NULL. Their difference counts missing values."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Ask your first table a question",
+        "paras": [
+          "A table resembles a set of records with the same named fields. A row is one observation; a column identifies one kind of information. Python's sqlite3 module can create a small database in memory. The question marks below reserve positions for separately supplied values.",
+          "Read the query from the data outward: take rows from stock, retain rows whose quantity reaches the threshold, then produce just their names. The result cursor yields a tuple per row, even when only one column was selected."
+        ],
+        "code": "import sqlite3\ndb = sqlite3.connect(\":memory:\")\ndb.execute(\"CREATE TABLE stock(name TEXT, qty INTEGER)\")\ndb.executemany(\"INSERT INTO stock VALUES (?, ?)\", [(\"tea\", 2), (\"rice\", 5)])\nprint(db.execute(\"SELECT name FROM stock WHERE qty >= ?\", (3,)).fetchall())\ndb.close()",
+        "challenge": "Why is (3,) written with a comma in the parameter list?",
+        "answer": "It makes a one-element tuple. Parentheses alone around 3 leave an integer, while execute expects a sequence or mapping of bound parameter values.",
+        "output": "[('rice',)]"
+      },
+      {
+        "heading": "Match result cardinality to the question",
+        "paras": [
+          "Joining independent one-to-many relationships on the same parent can multiply records. If a shop has two sales and three deliveries, a direct join by shop creates six rows. Summing sales over the joined data counts each sale three times. Check what one row means at each stage before grouping.",
+          "When the desired result has one row per shop, first reduce each independent stream to one row per shop. Then join those summaries, selecting an outer join and missing-value policy if shops can occur in only one stream."
+        ],
+        "code": "sales = [(\"A\", 4), (\"A\", 7)]\ndeliveries = [(\"A\", 2), (\"A\", 3), (\"A\", 1)]\njoined = [(s, d) for k, s in sales for j, d in deliveries if k == j]\nprint(len(joined), sum(s for s, _ in joined))\nprint(sum(s for _, s in sales))",
+        "challenge": "Would SELECT DISTINCT sale_amount repair the sum if two real sales both cost 4?",
+        "answer": "No. It could collapse distinct real sales into one value. Preserve row identities or pre-aggregate at the grain required by the question.",
+        "output": "6 33\n11"
+      },
+      {
+        "heading": "Design and inspect an access path",
+        "paras": [
+          "A composite index orders entries by key columns in sequence. For a lookup constrained by account equality and a time range, an index beginning with account followed by time can narrow to one account and then a contiguous slice of times. Including the requested output column can make an index covering for that query.",
+          "Indexes consume storage and require maintenance on writes. Use EXPLAIN QUERY PLAN to inspect the chosen strategy on representative data, then measure. The planner can legitimately scan a tiny table. Avoid tests that require a specific textual plan: planner decisions and output formatting can change."
+        ],
+        "code": "import sqlite3\ndb = sqlite3.connect(\":memory:\")\ndb.execute(\"CREATE TABLE readings(account TEXT, tick INTEGER, value REAL)\")\ndb.execute(\"CREATE INDEX by_account_time ON readings(account, tick, value)\")\ndb.executemany(\"INSERT INTO readings VALUES (?,?,?)\",\n               [(\"A\", 1, 2.5), (\"A\", 2, 4.0), (\"B\", 2, 9.0)])\nquery = \"SELECT value FROM readings WHERE account=? AND tick>=? ORDER BY tick\"\nprint(db.execute(query, (\"A\", 2)).fetchall())\ndb.close()",
+        "challenge": "If most queries constrain only tick, what would you benchmark before keeping this index?",
+        "answer": "Compare a tick-leading index against the existing access path. Test realistic table sizes, selectivity, query frequency and insert cost. An index tailored to account lookups need not be the cheapest choice for time-only queries.",
+        "output": "[(4.0,)]"
+      }
+    ]
+  },
+  "10": {
+    "title": "Working with requests, responses and jobs",
+    "intro": "A web request carries a method, a URL, optional headers and sometimes a body. You can learn to build and interpret each part using local strings and dictionaries before making any network requests.",
+    "sections": [
+      {
+        "heading": "URLs and representation",
+        "paras": [
+          "A URL can include a scheme, host, path, query and fragment. Path segments identify resources; query parameters often describe filters or pages. Percent encoding allows reserved characters to be represented as data. Quoting a single segment requires encoding an embedded slash if that slash is part of the value.",
+          "A query can have repeated names. Reading it into a dictionary of lists preserves both values in ^tag=python&tag=sql^. Decide whether an empty value is meaningful before discarding it."
+        ]
+      },
+      {
+        "heading": "Status and response data",
+        "paras": [
+          "A status code gives a broad outcome: 2xx indicates success, 3xx redirection, 4xx a client-side problem and 5xx a server-side problem. A successful response can still have an empty body or a shape your parser did not expect. Read headers, decode the body in its specified format and check the fields consumed by the next step."
+        ]
+      },
+      {
+        "heading": "Pagination and retries",
+        "paras": [
+          "Some APIs return one page at a time, using a page number or an opaque continuation token. Follow the service's termination rule rather than assuming all pages are full. For a temporary failure, bounded retries and a maximum wait keep work finite. Repeating a request that changes state can repeat its side effects, so consider its documented retry behavior."
+        ]
+      },
+      {
+        "heading": "Idempotent automation",
+        "paras": [
+          "A job can receive the same event after an interruption. A stable event ID lets it recognize already processed work. State the rule for duplicates: keep the first observation, the last revision, or all events. In a production workflow, persist progress consistently with the effect being recorded. A local fixture can test duplicate handling, empty pages and missing fields before connecting the job to a service."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Parse query parameters",
+        "A repeated key yields multiple values in encounter order. Keeping blank values distinguishes a supplied empty parameter from an absent parameter."
+      ],
+      [
+        "Idempotent event imports",
+        "The first event with id x records its value and marks x as seen. A later event with the same id is skipped, even if it contains a different value, because this exercise specifies a first-write rule."
+      ]
+    ],
+    "checks": [
+      [
+        "A response decoded successfully into a Python list. Is it safe to call .get('items') on it?",
+        "No. Decoding establishes valid syntax. Check the top-level type before using dictionary methods."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Read a web address as structured data",
+        "paras": [
+          "An API is an interface that lets a program request data or ask for an action. A URL identifies the resource. Its path names a location and its query can carry options. You can explore these pieces using a local string, without contacting the website.",
+          "The first split below separates the path from the query. The second operation decodes the query into named lists. Values arriving as text still need conversion if the application expects numbers."
+        ],
+        "code": "from urllib.parse import urlsplit, parse_qs\nparts = urlsplit(\"https://example.test/books?tag=python&tag=data&page=2\")\nprint(parts.path)\nprint(parse_qs(parts.query))",
+        "challenge": "Why does the page entry contain ['2'] when there is only one page parameter?",
+        "answer": "The parser consistently returns a list of values for each key, since a parameter can repeat. Select the value and convert it only after checking the expected shape.",
+        "output": "/books\n{'tag': ['python', 'data'], 'page': ['2']}"
+      },
+      {
+        "heading": "Treat pagination as a state machine",
+        "paras": [
+          "Fetch a page, process its records and move to the continuation token returned by the service. A short or empty page does not necessarily mean the traversal is over. The contract may explicitly supply another token. Detect repeated tokens to avoid an endless loop when an upstream response is faulty.",
+          "Decide what to checkpoint. Saving the next token before writing the current records can skip records after a crash. Saving it afterwards can replay the current page. A stable record ID and a consistent commit boundary let you handle those two failure points deliberately."
+        ],
+        "code": "pages = {\"first\": ([1, 2], \"middle\"), \"middle\": ([], \"last\"),\n         \"last\": ([3], None)}\ntoken, seen, items = \"first\", set(), []\nwhile token is not None:\n    if token in seen:\n        raise ValueError(\"Repeated page token\")\n    seen.add(token)\n    records, token = pages[token]\n    items.extend(records)\nprint(items)",
+        "challenge": "Where would a stop-on-empty implementation lose data?",
+        "answer": "It would stop at middle and miss record 3. The continuation token, rather than page length, determines when this particular traversal ends.",
+        "output": "[1, 2, 3]"
+      },
+      {
+        "heading": "Retry a logical operation safely",
+        "paras": [
+          "A timeout describes what the client observed. The service might already have completed the operation. Retrying a purchase or message with a new identity can repeat the effect. An idempotency key names the logical operation across repeated attempts. The receiving service must enforce the key and define its retention and conflict behavior.",
+          "The local example caches the effect of one request. In production, recording the key and applying the effect need a shared transaction or another reliable protocol. A dictionary check followed by a side effect alone is insufficient across crashes or simultaneous processes."
+        ],
+        "code": "receipts = {}\ndef charge(key, amount):\n    if key in receipts and receipts[key] != amount:\n        raise ValueError(\"Key reused with different amount\")\n    receipts.setdefault(key, amount)\n    return receipts[key]\n\nprint(charge(\"order-7\", 30), charge(\"order-7\", 30))\nprint(sum(receipts.values()))",
+        "challenge": "A client times out, then changes the amount under the same key. What response should your contract specify?",
+        "answer": "Treat the different payload as a conflict. Returning the old receipt as if it confirmed the new amount hides a mismatch, while applying both amounts defeats deduplication.",
+        "output": "30 30\n30"
+      }
+    ]
+  },
+  "11": {
+    "title": "Learning from failing cases",
+    "intro": "A useful test states an input, an expected behavior and the observation that would disprove it. A failure gives you two things to compare: the program's behavior and your model of what the program should do.",
+    "sections": [
+      {
+        "heading": "Exceptions as control flow",
+        "paras": [
+          "When an expression raises an exception, normal execution of that block stops. Python searches for a matching handler, unwinding calls as necessary. Catch the specific exception your function can handle and keep the try block small. Converting bad text to an integer and accessing a missing key are different failures with different remedies."
+        ]
+      },
+      {
+        "heading": "Designing a test set",
+        "paras": [
+          "Partition inputs into cases you expect to behave alike. For a pass mark of 60, test 59, 60 and 61 to distinguish strict and inclusive comparisons. Include empty collections, repeated values and legitimate zeroes. Compute expected answers independently, preferably by working small examples by hand. Reusing the same implementation as the oracle can repeat the same mistake."
+        ]
+      },
+      {
+        "heading": "Reading a traceback",
+        "paras": [
+          "Start at the exception type and message. Find the last relevant line in your own code and identify the actual values and types there. Reduce the failing input while keeping the failure. An invariant can locate where a longer computation first goes wrong: after processing a prefix, what must always be true of the accumulator?"
+        ]
+      },
+      {
+        "heading": "Isolation and cleanup",
+        "paras": [
+          "Separate a calculation from its external dependencies. A mock can return controlled responses and record how it was called; assert interactions when order or call count is part of the behavior. A context manager or finally block releases resources even on failure. Numerical results often need an explicit tolerance tied to their scale."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Boundary classes",
+        "Check the exact lower and upper limits separately from values just outside them. A test taken only from the middle would miss an incorrect comparison at either endpoint."
+      ],
+      [
+        "Context cleanup",
+        "When the work block raises ValueError, the manager's finally section runs before control reaches the outer handler. The trace shows enter, work, exit, caught."
+      ]
+    ],
+    "checks": [
+      [
+        "Why can a test that only calls a function and sees no exception still miss a bug?",
+        "The function may return a wrong value successfully. Assert the result or another observable outcome specified by the contract."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Observe a failure without ending the program",
+        "paras": [
+          "An exception carries information about an operation that could not finish normally. Converting the word tea to an integer raises ValueError. A try block runs the attempted operation. A matching except block decides how this program should respond.",
+          "Using a separate loop for each value makes the boundary visible. One bad value is handled, then the next value can still be processed. Catch only the exceptions your fallback is intended to handle."
+        ],
+        "code": "for text in [\"12\", \"tea\", \"0\"]:\n    try:\n        value = int(text)\n    except ValueError:\n        print(\"invalid\")\n    else:\n        print(value + 1)",
+        "challenge": "Why would returning zero for an invalid value make debugging harder?",
+        "answer": "Zero is also a valid result of parsing the text '0'. Losing the distinction prevents later stages from reporting malformed input accurately.",
+        "output": "13\ninvalid\n1"
+      },
+      {
+        "heading": "Construct an oracle independent of the implementation",
+        "paras": [
+          "A test oracle tells you what should be true. A second copy of the same code is a weak oracle because both copies can share the same mistake. Some requirements instead yield properties that can be checked without computing a full expected answer. Sorting must preserve all occurrences and produce a nondecreasing sequence.",
+          "Either property alone admits a broken implementation. An empty list is always sorted, while returning the input unchanged preserves all occurrences. Test both properties together, then include cases with duplicates and an already sorted list."
+        ],
+        "code": "from collections import Counter\ndef check_sort(original, result):\n    ordered = all(a <= b for a, b in zip(result, result[1:]))\n    return ordered and Counter(original) == Counter(result)\n\nprint(check_sort([2, 1, 2], [1, 2]))\nprint(check_sort([2, 1, 2], [1, 2, 2]))",
+        "challenge": "What extra property would you test for a stable sort of customer records by surname?",
+        "answer": "For records with equal surnames, their relative order in the result must match their original relative order. Use distinguishable record IDs to observe that behavior.",
+        "output": "False\nTrue"
+      },
+      {
+        "heading": "Inject a failure at the commit boundary",
+        "paras": [
+          "Many defects appear only between two successful-looking steps. List the observable state before an operation, its commit point and the guarantees promised if it raises. A strong exception guarantee means a failing call leaves observable state as it was. One strategy is to compute and validate a candidate before committing it.",
+          "Test the failure by deliberately choosing an invalid input and comparing a snapshot of the full relevant state afterwards. A shallow snapshot can mask mutation to a shared nested object, so choose independent snapshots for the fields being checked."
+        ],
+        "code": "def transfer(accounts, amount):\n    proposed = accounts.copy()\n    proposed[\"A\"] -= amount\n    proposed[\"B\"] += amount\n    if amount < 0 or proposed[\"A\"] < 0:\n        raise ValueError(\"invalid transfer\")\n    accounts.update(proposed)\n\nbalances = {\"A\": 5, \"B\": 2}\ntry:\n    transfer(balances, 9)\nexcept ValueError:\n    print(balances)",
+        "challenge": "Does this example promise atomic behavior for bank transfers across concurrent processes?",
+        "answer": "No. It illustrates validation before an in-memory update in one execution flow. Concurrent durable transfers require a storage transaction with a defined isolation level and crash behavior.",
+        "output": "{'A': 5, 'B': 2}"
+      }
+    ]
+  },
+  "12": {
+    "title": "Organizing programs into importable tools",
+    "intro": "A small command-line program has two audiences: a person typing arguments and Python code that may want to reuse the calculation. A thin entry point lets both use the same underlying function.",
+    "sections": [
+      {
+        "heading": "Modules and namespaces",
+        "paras": [
+          "A module is a unit of Python code with its own namespace. Importing a module normally executes its top-level statements on first import in a process, then reuses the loaded module. Put reusable definitions at the top level and guard work intended only for direct execution with ^if __name__ == '__main__'^. That keeps importing a helper from unexpectedly starting its application."
+        ]
+      },
+      {
+        "heading": "Packages and imports",
+        "paras": [
+          "A package groups related modules under a dotted name. A path such as shop/api/views.py can correspond to shop.api.views when the project root is on the import path. A relative import identifies a module with respect to its containing package. Import behavior depends on the package context, which is why running a package module with ^python -m^ can differ from executing its file path directly."
+        ]
+      },
+      {
+        "heading": "Parsing arguments",
+        "paras": [
+          "The shell turns typed text into argument strings before a program receives them. Quoted words can form a single argument. Argparse can convert a string to an integer, assign defaults and represent a flag as a boolean. Have your parsing function accept an explicit list of strings so tests can simulate a command line without changing the process-wide arguments."
+        ]
+      },
+      {
+        "heading": "Configuration and dependencies",
+        "paras": [
+          "Choose and document a precedence rule when defaults, a config file, environment variables and command-line options all supply the same setting. Preserve an explicitly supplied empty string when it is meaningful. Installing dependencies requires some packages before others: a package with no unmet prerequisites is ready. If unfinished packages remain and none is ready, the dependency graph contains a cycle under the stated assumptions."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Parse command options",
+        "Passing ['--verbose', '--count', '2'] gives the parser three strings. The count conversion produces integer 2, and the presence of the flag sets verbose to True."
+      ],
+      [
+        "Version comparison",
+        "Compare components as integers. In 1.10 versus 1.2, the major components tie and 10 exceeds 2. Comparing the original strings would use character order. This exercise handles dotted integer versions only."
+      ]
+    ],
+    "checks": [
+      [
+        "Why move argument parsing out of the core calculation?",
+        "Tests and other programs can call the calculation with ordinary Python values, while the command-line entry point handles conversion and user-facing errors."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Use a name from another module",
+        "paras": [
+          "A module gives a group of Python definitions a namespace. Import math binds the name math; the dot selects a definition inside it. A command-line tool often performs this same kind of reusable calculation after translating text supplied by the user.",
+          "Here the argument that looks like a number begins as a string. Convert it before passing it to isqrt, which expects an integer. Returning the answer from a function makes it usable from a script or another module."
+        ],
+        "code": "import math\ndef square_side(argument):\n    return math.isqrt(int(argument))\n\nprint(square_side(\"17\"))",
+        "challenge": "Why is the result 4 rather than a decimal near 4.12?",
+        "answer": "The contract of isqrt is the integer part of the square root of a nonnegative integer. The choice of function determines the meaning of the output.",
+        "output": "4"
+      },
+      {
+        "heading": "Keep parsing separate from execution",
+        "paras": [
+          "A command-line parser is an adapter between a list of strings and typed options. Design a core function that does useful work with ordinary values, then write a small wrapper around it. Tests can pass an explicit argument list and examine outputs without altering process-wide arguments.",
+          "Prefer explicit precedence when a command has several sources of configuration. A missing flag can mean “use the config value,” while an explicitly supplied zero can be a meaningful override. Testing truthiness loses this distinction."
+        ],
+        "code": "import argparse\np = argparse.ArgumentParser(add_help=False)\np.add_argument(\"--limit\", type=int)\nfor argv in [[], [\"--limit\", \"0\"]]:\n    parsed = p.parse_args(argv)\n    limit = 20 if parsed.limit is None else parsed.limit\n    print(limit)",
+        "challenge": "What goes wrong if the last assignment uses parsed.limit or 20?",
+        "answer": "An explicit zero becomes 20 because zero is false in a boolean context. The default should apply only to the missing value in this contract.",
+        "output": "20\n0"
+      },
+      {
+        "heading": "Separate dependency discovery from execution",
+        "paras": [
+          "A package dependency graph has edges from a package to its prerequisites. A valid installation order places every prerequisite before its dependent. Repeatedly selecting a ready node works because it has no unmet dependencies among the remaining nodes. If the graph contains a cycle, no ordering can satisfy every edge in that cycle.",
+          "For a reproducible build, define how to break ties between ready nodes and record precise dependency versions. A topological order of names alone does not resolve incompatible version constraints. For large graphs, maintain unmet-dependency counts and a ready queue instead of rescanning every node."
+        ],
+        "code": "deps = {\"app\": {\"core\", \"io\"}, \"io\": {\"core\"}, \"core\": set()}\ninstalled = []\nwhile len(installed) < len(deps):\n    ready = sorted(k for k in deps if k not in installed\n                   and deps[k].issubset(installed))\n    if not ready:\n        raise ValueError(\"cycle or missing dependency\")\n    installed.append(ready[0])\nprint(installed)",
+        "challenge": "How can you distinguish a missing package from an actual dependency cycle?",
+        "answer": "First check that the union of all prerequisite names is contained in the declared package names. Once that is guaranteed, unfinished nodes and no ready node indicate a cycle.",
+        "output": "['core', 'io', 'app']"
+      }
+    ]
+  },
+  "13": {
+    "title": "Reasoning about work that overlaps",
+    "intro": "Imagine a café with several workers and one queue. Arrival, start and finish are different events. Separating those times is the first step to understanding scheduling, concurrency and waiting.",
+    "sections": [
+      {
+        "heading": "Tasks and coroutines",
+        "paras": [
+          "Concurrency allows tasks to make progress over overlapping periods. Parallelism involves simultaneous execution. Calling an async function produces a coroutine object. Inside a running coroutine, await can suspend progress until an awaitable is ready, giving the scheduler an opportunity to run something else. A blocking CPU loop still occupies its execution thread."
+        ]
+      },
+      {
+        "heading": "Queues and scheduling",
+        "paras": [
+          "A FIFO queue serves arrival order. A priority queue chooses the smallest priority key, so include a sequence number when ties must preserve arrival order. Round robin gives each active task a turn before cycling back. A heap of (available_time, worker_index) pairs efficiently identifies the next free worker and provides an explicit tie rule."
+        ]
+      },
+      {
+        "heading": "Shared state and limits",
+        "paras": [
+          "A lock controls ownership of a critical section. A semaphore models a limited number of permits. Treat checking and modifying a shared resource as one coordinated operation; two participants can otherwise both observe the same availability. A bounded queue forces a decision when producers outrun consumers: wait, reject, drop or coalesce items according to the contract."
+        ]
+      },
+      {
+        "heading": "Timing and termination",
+        "paras": [
+          "A half-open interval includes its start and excludes its end. At a common timestamp, process a finish before a start when counting simultaneous jobs. A timeout limits waiting; it does not necessarily undo work already executed. Cooperative cancellation relies on tasks reaching a point where they can observe cancellation and release resources.",
+          "A dependency graph adds another constraint. A job can start only after its latest prerequisite completes. With unlimited workers the critical path determines completion time; with limited workers, competition for slots can extend it."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Worker slot allocation",
+        "With durations [4, 1, 2] and two workers, the first two jobs start at zero. Worker 1 becomes free at minute 1, so it runs the third job until minute 3 while worker 0 finishes at minute 4."
+      ],
+      [
+        "Peak simultaneous jobs",
+        "The intervals [0, 3) and [3, 5) share a boundary but have no simultaneous active time. Treat the minute-3 finish as freeing a slot before the next job starts."
+      ]
+    ],
+    "checks": [
+      [
+        "Does adding workers reduce the duration of a chain in which every job depends on its predecessor?",
+        "With fixed task durations, the chain still runs sequentially. Extra workers help when independent work is ready."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Draw a timeline before writing a scheduler",
+        "paras": [
+          "A task arrives, waits for a worker, starts and eventually finishes. Waiting time measures start minus arrival. Duration measures finish minus start. These are different quantities even when all times are integers. Start with a single worker and jobs supplied in arrival order.",
+          "The worker becomes free at the previous finish time. A new job cannot start until both the worker and the job are available, so choose the larger of those times. A later arrival may find the worker idle."
+        ],
+        "code": "free = 0\nfor arrival, duration in [(0, 3), (1, 2), (8, 1)]:\n    start = max(arrival, free)\n    free = start + duration\n    print(\"wait\", start - arrival, \"finish\", free)",
+        "challenge": "If the second job ran for one extra minute, would the third job start later?",
+        "answer": "It would still start at minute 8. There was idle time after the second job, so the extra minute uses part of that gap.",
+        "output": "wait 0 finish 3\nwait 2 finish 5\nwait 0 finish 9"
+      },
+      {
+        "heading": "Interleavings can break a correct-looking update",
+        "paras": [
+          "A read-modify-write sequence contains several logical actions. Two workers can both read the same balance, compute separate candidate balances and write them in succession. Each local calculation is correct, yet the final balance can lose an update. The example makes this schedule explicit without depending on thread timing.",
+          "An appropriate lock must cover the whole operation, including the read and validation, and all participants must use it. An async function can have similar state hazards when it awaits between reading and committing. Process-level and database-level sharing need coordination at the corresponding boundary."
+        ],
+        "code": "balance = 10\nseen_by_a = balance\nseen_by_b = balance\nbalance = seen_by_a + 3\nbalance = seen_by_b + 2\nprint(balance)\nprint(\"serial result\", 10 + 3 + 2)",
+        "challenge": "Would locking only the final assignment fix this schedule?",
+        "answer": "No. The second worker still calculated its result from an obsolete value. Serialize the read-modify-write sequence or use a storage operation that performs it atomically.",
+        "output": "12\nserial result 15"
+      },
+      {
+        "heading": "Prove a lower bound before optimizing a schedule",
+        "paras": [
+          "Two limits constrain a schedule. Total work divided by worker count bounds how quickly all work could finish even with perfect balancing. The longest chain of dependent jobs cannot execute faster than the sum of its durations. Any feasible completion time is at least the larger of those bounds.",
+          "Meeting a bound proves optimality for that instance. Failing to meet it does not automatically prove the scheduler is bad: indivisible jobs and resource constraints can make the bound unattainable. Use a trace that records start and finish times to check worker occupancy and prerequisite completion."
+        ],
+        "code": "from math import ceil\ndurations = {\"A\": 3, \"B\": 2, \"C\": 4}\nworkers = 2\nwork_bound = ceil(sum(durations.values()) / workers)\n# C depends on A. B is independent.\nchain_bound = durations[\"A\"] + durations[\"C\"]\nprint(work_bound, chain_bound, max(work_bound, chain_bound))",
+        "challenge": "Exhibit a schedule achieving the bound in this example. Would adding a third worker improve it?",
+        "answer": "Run A from 0 to 3, B from 0 to 2, and C from 3 to 7. The finish time equals the chain bound of 7. Another worker cannot shorten the A-to-C dependency chain.",
+        "output": "5 7 7"
+      }
+    ]
+  },
+  "14": {
+    "title": "Choosing and justifying an algorithm",
+    "intro": "Begin with a small correct procedure, identify its repeated work and ask what information could let you skip that work. A faster algorithm needs a reason it still explores every possibility that could change the answer.",
+    "sections": [
+      {
+        "heading": "Growth and invariants",
+        "paras": [
+          "Input size determines how runtime grows. One scan is linear in the number of items. Comparing every pair usually takes quadratic time. A dictionary or set can replace repeated scans with expected constant-time lookups, at a memory cost. State an invariant before optimizing: in a two-sum scan the seen set contains exactly the values at earlier positions."
+        ]
+      },
+      {
+        "heading": "Sorted search and windows",
+        "paras": [
+          "Binary search discards half an ordered range per step. Specify whether the upper endpoint is included and keep that convention consistent. A sliding window reuses information as its ends move; an outgoing value often needs to be removed before adding the incoming value. For closed intervals, touching endpoints may require merging; for half-open intervals they may be disjoint."
+        ]
+      },
+      {
+        "heading": "Graphs and frontiers",
+        "paras": [
+          "A graph has vertices and edges. Breadth-first search uses a queue and finds minimum edge count in an unweighted graph. Dijkstra's algorithm chooses the smallest tentative path cost from a priority queue and requires nonnegative edge weights for its usual guarantee. Track visited or settled vertices using the rule appropriate to the algorithm, especially when a cycle leads back to a previously encountered node."
+        ]
+      },
+      {
+        "heading": "Dynamic programming",
+        "paras": [
+          "Define a state, a base case and a recurrence. For minimum coins, a state can be the fewest coins needed for amount n. Try each usable last coin, then add one to the best solution for the remainder. Store an explicit unreachable value. An edit-distance table instead uses two prefix lengths and considers insertion, deletion and substitution. Computing a row from the previous row can reduce memory when only the final distance is needed."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Pair finder",
+        "Before processing a value x, ask whether target − x has already appeared. Checking before inserting x ensures one position cannot be used twice. Two separate occurrences of 3 can still make 6."
+      ],
+      [
+        "Minimum coins",
+        "For denominations [1, 3, 4] and total 6, choosing the largest coin first uses three coins, while 3 + 3 uses two. Trying each possible last coin avoids committing to that greedy choice."
+      ]
+    ],
+    "checks": [
+      [
+        "Which change to an unweighted route problem can invalidate breadth-first search as a minimum-cost solver?",
+        "Different edge costs. The fewest edges may now cost more than a longer route. Select an algorithm whose assumptions match the weights."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Solve a search problem by inspection",
+        "paras": [
+          "An algorithm is a precise sequence of steps for a class of inputs. To find the first occurrence of a name, inspect the entries in order until one matches. The index counts from zero. If none matches, return a designated missing value after exhausting the input.",
+          "A repeated name is a useful test: the first match determines the answer, so later duplicates should never replace it. This small contract already lets you reason about correctness and the number of inspections."
+        ],
+        "code": "def find_first(items, target):\n    for i, item in enumerate(items):\n        if item == target:\n            return i\n    return -1\n\nprint(find_first([\"Ada\", \"Bo\", \"Ada\"], \"Ada\"))\nprint(find_first([], \"Ada\"))",
+        "challenge": "How many comparisons are needed in the worst case with n items?",
+        "answer": "All n when the target is absent or appears only in the last position. Extra memory stays constant apart from the input.",
+        "output": "0\n-1"
+      },
+      {
+        "heading": "Write the search invariant explicitly",
+        "paras": [
+          "For lower-bound binary search maintain a half-open interval [lo, hi). Every position below lo holds a value smaller than the target, and every position at or above hi holds a value at least as large. Initially both outside regions are empty. Comparing the middle element grows one of them without discarding a possible boundary.",
+          "On termination lo equals hi, so the boundary is known even if the target itself is absent. This form handles duplicates without scanning backwards. The proof depends on sorted order; testing membership on an unsorted list with the same routine has no such guarantee."
+        ],
+        "code": "values, target = [1, 3, 3, 8], 3\nlo, hi = 0, len(values)\nwhile lo < hi:\n    mid = (lo + hi) // 2\n    if values[mid] < target:\n        lo = mid + 1\n    else:\n        hi = mid\nprint(lo)",
+        "challenge": "Why assign hi = mid rather than mid - 1 in the other branch?",
+        "answer": "The first element at least as large as the target may be mid itself. hi marks a proven boundary of the excluded upper region, and the search must still be able to terminate at mid.",
+        "output": "1"
+      },
+      {
+        "heading": "Recognize when a greedy decision needs a proof",
+        "paras": [
+          "To select the largest number of nonoverlapping positive-duration appointments, choose the compatible appointment with earliest finish. Consider an optimal schedule's first appointment. Replacing it with the earliest-finishing one cannot make any later appointment incompatible. Repeating this exchange establishes optimality for maximizing count.",
+          "Change the objective to total reward and the exchange no longer preserves quality. A high-value long appointment might be better than many short ones. For the weighted version, sort by finish, find the preceding compatible index, and compare skipping the current appointment against taking its value plus the best compatible prefix."
+        ],
+        "code": "appointments = [(0, 2, 1), (2, 4, 1), (0, 4, 10)]\nlast_end = -1\nchosen = []\nfor start, end, reward in sorted(appointments, key=lambda a: a[1]):\n    if start >= last_end:\n        chosen.append(reward)\n        last_end = end\nprint(len(chosen), sum(chosen))",
+        "challenge": "Give the recurrence for maximum reward, and identify the meaning of its state.",
+        "answer": "Let best[i] be maximum reward using the first i finish-sorted appointments. For appointment i with reward w and p compatible earlier appointments, best[i] = max(best[i-1], w + best[p]); best[0] = 0. The recurrence compares the exhaustive cases of excluding and including i.",
+        "output": "2 2"
+      }
+    ]
+  },
+  "15": {
+    "title": "Summarizing a sample without losing its meaning",
+    "intro": "Every statistic summarizes a chosen set of observations. Before calculating, decide what one row represents, which values are missing and which population you want the answer to describe.",
+    "sections": [
+      {
+        "heading": "Cleaning and alignment",
+        "paras": [
+          "Parse numeric strings, remove or explicitly impute missing values and retain genuine zeros. When comparing paired columns, keep their rows aligned during cleaning. Dropping a missing x value independently of a missing y value can pair measurements from different observations. Record how many rows contribute to each summary."
+        ]
+      },
+      {
+        "heading": "Location and spread",
+        "paras": [
+          "A mean divides the sum by the number of observations and is sensitive to extreme values. The median uses order and often changes less after one unusually large observation. Variance averages squared deviations from the mean, while standard deviation restores the original unit by taking a square root. Population variance divides by n; the common sample estimator divides by n−1 and needs at least two observations."
+        ]
+      },
+      {
+        "heading": "Weights and groups",
+        "paras": [
+          "A weighted mean is the sum of value times weight divided by total weight. Zero total weight leaves the mean undefined, so choose a specified fallback. When combining group means, weight by group sizes if you want the mean of all individual observations. Simply averaging the group means gives small groups the same influence as large ones."
+        ]
+      },
+      {
+        "heading": "Quantiles and relationships",
+        "paras": [
+          "Specify the quantile convention, because interpolation rules can differ for small samples. An interquartile range describes the spread of the middle half. An outlier rule identifies candidates for investigation; what caused an extreme value requires context. Covariance measures how centered paired values vary together and depends on the units of both variables. Standardization expresses distance from the mean in standard deviations and needs a rule for constant columns."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Weighted mean",
+        "Values 1 and 3 with weights 1 and 3 contribute 1 and 9. Divide the total of 10 by the weight sum 4 to get 2.5. Dividing by two observations would answer a different question."
+      ],
+      [
+        "Impute the median",
+        "With [1, None, 5], sort the observed values 1 and 5. Their median is 3. Fill only the missing position so the original order and observed measurements survive."
+      ]
+    ],
+    "checks": [
+      [
+        "Two classes average 90 and 60 with 10 and 30 students. What is the pooled average?",
+        "The pooled total is 900 + 1800 = 2700. Divide by 40 students to get 67.5."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Start with one observation per row",
+        "paras": [
+          "Suppose a sensor records three temperatures. A sample is the collection you observed; a statistic is a number calculated from it. The arithmetic mean shares the total evenly across observations. The median finds the middle position after sorting. Think about what each measure is meant to summarize before choosing one.",
+          "Trace the outlying 90 below. It contributes 90 to the sum but takes only one position in sorted order. That difference explains why these two summaries can disagree strongly on the same readings."
+        ],
+        "code": "from statistics import mean, median\nreadings = [9, 12, 90]\nprint(mean(readings), median(readings))",
+        "challenge": "If the last reading were 900 instead, which summary would change?",
+        "answer": "The mean would increase by 270. The median would remain 12 because the order of the three positions stays the same.",
+        "output": "37 12"
+      },
+      {
+        "heading": "Keep counts when combining summaries",
+        "paras": [
+          "A group average carries a denominator. Combining groups correctly requires their totals and counts, or their means and counts. Giving two groups equal weight answers the question about an average group. Weighting by observation counts answers the question about an average individual across groups.",
+          "Missing values can change the effective denominator. If some students lack a score, use the count of observed scores when combining observed means. State whether missingness itself might be related to performance; a precisely calculated observed average can still describe a biased sample."
+        ],
+        "code": "groups = [(90, 10), (60, 30)]  # (mean, observed count)\nsimple = sum(m for m, n in groups) / len(groups)\npooled = sum(m*n for m, n in groups) / sum(n for m, n in groups)\nprint(simple, pooled)",
+        "challenge": "What information is lost if you store only a day's mean and discard its count?",
+        "answer": "You generally cannot reconstruct the pooled mean across days with different sample sizes. Save at least the sum and count for that aggregation.",
+        "output": "75.0 67.5"
+      },
+      {
+        "heading": "Derive a stable online variance update",
+        "paras": [
+          "Computing mean of squares minus square of mean can subtract two nearly equal large numbers. Maintain a count, a running mean and M2, the sum of squared deviations from that mean. For a new observation compute its difference from the old mean, update the mean, then add the product of the old and new differences to M2.",
+          "The two differences have distinct roles because moving the mean changes every previous deviation. The product accounts for that shift without revisiting prior observations. Divide M2 by n for a population variance or by n−1 for the usual sample variance when n exceeds one. This algorithm needs constant storage, a useful property when a stream cannot be replayed."
+        ],
+        "code": "n, average, m2 = 0, 0.0, 0.0\nfor x in [3.0, 5.0, 7.0]:\n    n += 1\n    delta = x - average\n    average += delta / n\n    m2 += delta * (x - average)\nprint(average, m2 / (n - 1))",
+        "challenge": "How would you validate the update without checking only this one example?",
+        "answer": "Compare against a trusted two-pass calculation on small samples, then test constant samples, large offsets with small variation and permutations of the same inputs. Allow small floating-point differences and specify how zero or one observation is handled.",
+        "output": "5.0 4.0"
+      }
+    ]
+  },
+  "16": {
+    "title": "From examples to predictions",
+    "intro": "A supervised model learns a relationship from features to a target. Good evaluation asks how that learned relationship performs on examples that were unavailable during fitting.",
+    "sections": [
+      {
+        "heading": "Splitting and leakage",
+        "paras": [
+          "Reserve data for evaluation before fitting a model or any preprocessing that learns from the data. A mean used for imputation, a vocabulary and a standardization scale are learned quantities. Fit them on training rows and apply the same fitted values to validation and test rows. For time-dependent forecasts, a chronological split can better reflect the intended prediction setting."
+        ]
+      },
+      {
+        "heading": "Models and baselines",
+        "paras": [
+          "A baseline provides a meaningful point of comparison. Predict a training mean for a simple regression baseline or the most common training label for classification. A linear predictor multiplies features by coefficients and adds an intercept. Nearest-neighbor models use similarity to training examples; changing feature scales can change which examples count as nearest."
+        ]
+      },
+      {
+        "heading": "Loss and evaluation",
+        "paras": [
+          "Residuals preserve direction, absolute errors measure magnitudes and squared errors penalize large misses more strongly. For classification, distinguish true and false positives from true and false negatives. Precision asks what fraction of predicted positives were correct. Recall asks what fraction of actual positives were found. Label the positive class and choose explicit behavior for zero denominators."
+        ]
+      },
+      {
+        "heading": "Model selection",
+        "paras": [
+          "A threshold turns scores into decisions and changes the precision–recall tradeoff. Use validation data to choose thresholds, model settings and stopping time. Evaluate the final choices on a held-out test set. Cross-validation rotates the validation role across folds; preprocessing must be fitted independently inside each training fold. Related samples may need to stay together to prevent information leakage."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Standardize test data",
+        "Training values [1, 3] have mean 2 and population standard deviation 1. Test values [2, 4] become [0, 2]. Including 4 when fitting the transform would let the test set influence its own evaluation."
+      ],
+      [
+        "F1 score",
+        "With 2 true positives, 1 false positive and 3 false negatives, the F1 numerator is 4 and the denominator is 8. The score of 0.5 reflects both mistaken flags and missed positives."
+      ]
+    ],
+    "checks": [
+      [
+        "Which dataset should determine a classification threshold when you also have a final test set?",
+        "Use validation data to select the threshold. Keep the final test set for measuring the already-selected decision rule."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Make and score a prediction",
+        "paras": [
+          "A feature is information available when making a prediction. A target is what you want to predict. A model turns features into a prediction; a baseline makes the simplest useful guess. Before fitting any complex model, ask how well it must do to beat a baseline.",
+          "For a temperature forecast, learn the average of yesterday's observations and predict that same value for each held-out observation. Absolute error measures the distance between a prediction and its target without canceling positive and negative errors."
+        ],
+        "code": "train, test = [10, 12, 14], [13, 16]\nforecast = sum(train) / len(train)\nerrors = [abs(y - forecast) for y in test]\nprint(forecast, errors, sum(errors) / len(errors))",
+        "challenge": "Why should the forecast be fixed before you look at the held-out temperatures?",
+        "answer": "The evaluation should simulate information available at prediction time. A forecast fitted with its future targets would overstate how well it could perform in use.",
+        "output": "12.0 [1.0, 4.0] 2.5"
+      },
+      {
+        "heading": "Trace one training update",
+        "paras": [
+          "For a one-feature predictor y_hat = w × x, squared error is (w × x − y) squared. The slope of this loss with respect to w is 2 × (w × x − y) × x. Subtracting a small multiple of the slope moves the parameter in a direction that locally reduces loss. A positive learning rate determines the scale of the movement.",
+          "Check this on one observation before applying it to a batch. Printing the loss before and after the update tests the direction in this particular example. A single decreasing step is not a proof that every learning rate converges or that error on unseen data improves."
+        ],
+        "code": "x, y, w = 2, 4, 0.0\nbefore = (w*x - y)**2\ngradient = 2 * (w*x - y) * x\nw -= 0.1 * gradient\nprint(round(w, 2), before, round((w*x-y)**2, 2))",
+        "challenge": "If you double the feature values without changing anything else, why reexamine the learning rate?",
+        "answer": "The gradient magnitude depends on x and the residual. Rescaling the input changes the geometry of the loss and can make an update that previously worked excessively large.",
+        "output": "1.6 16.0 0.64"
+      },
+      {
+        "heading": "Design validation for the actual deployment",
+        "paras": [
+          "Choose the unit that must generalize. When predicting for new patients, rows from one patient must not appear in both training and evaluation. When forecasting future events, preserve time order and ensure every feature would have been available at the prediction timestamp. Fitting a scaler, filling missing values or selecting features must also happen inside each training split.",
+          "A validation score becomes optimistically biased if you tune many alternatives on it and report the winner's score as final performance. Keep an independent final test or use nested evaluation. Report class-specific errors, a meaningful baseline and the effect of the chosen threshold on the costs users actually face."
+        ],
+        "code": "patients = [\"A\", \"A\", \"B\", \"C\", \"C\", \"D\"]\nheld_out = {\"C\", \"D\"}\ntrain = [i for i,p in enumerate(patients) if p not in held_out]\ntest = [i for i,p in enumerate(patients) if p in held_out]\nprint(train, test)\nprint(set(patients[i] for i in train).isdisjoint(patients[i] for i in test))",
+        "challenge": "Your new-patient test set stays untouched, but you impute missing values using means from the whole dataset. What leaks?",
+        "answer": "The transform incorporates the test population's feature distribution. Fit imputation on each training split, reuse that fitted transform on its evaluation split and evaluate the whole pipeline against the baseline.",
+        "output": "[0, 1, 2] [3, 4, 5]\nTrue"
+      }
+    ]
+  },
+  "17": {
+    "title": "Building blocks of learning systems",
+    "intro": "A small neural network is a composition of numerical functions. Follow one example through the forward pass before trying to understand how training changes the parameters.",
+    "sections": [
+      {
+        "heading": "Vectors and layers",
+        "paras": [
+          "A feature vector represents one example by several numbers. A dot product combines it with weights by multiplying corresponding coordinates and summing. Adding a bias shifts the result. In a dense layer, each output neuron has its own weight vector. Check dimensions first: each row of weights needs one entry per input feature and one bias per output."
+        ]
+      },
+      {
+        "heading": "Activations and probabilities",
+        "paras": [
+          "ReLU returns the larger of zero and its input. A nonlinear activation lets stacked layers express more than one linear transformation. Softmax turns a vector of scores into positive probabilities summing to one. Subtracting the largest score before exponentiation preserves their ratios and avoids overflow on large positive scores.",
+          "Cross-entropy for one labeled example depends on the probability assigned to its true class. Confidently assigning a tiny probability produces a large loss. A numerical floor can keep log calculations finite; the choice changes how extreme probabilities are treated."
+        ]
+      },
+      {
+        "heading": "Parameter updates",
+        "paras": [
+          "The gradient describes local rates of change of a loss with respect to parameters. Gradient descent subtracts a learning rate times the gradient. A very large step may overshoot, even when the gradient direction is correct. Momentum retains part of a previous update, while norm clipping limits the magnitude of a gradient without changing its direction when scaling is required."
+        ]
+      },
+      {
+        "heading": "Other kinds of learning",
+        "paras": [
+          "Clustering assigns examples to groups without target labels. In k-means, alternate assigning examples to nearby centers and recomputing centers from group means; specify a policy for empty groups. Reinforcement learning estimates the consequences of actions. Discounting reduces the contribution of distant rewards; at a terminal state there is no future action value to add."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Dense layer",
+        "For input [1, 2], the row [1, 0] selects the first feature, while [0, 2] doubles the second. Adding biases [0, 1] gives outputs [1, 5]."
+      ],
+      [
+        "Gradient step",
+        "When weight=0, x=2 and target=4, the squared-error derivative is 2 × (0 − 4) × 2 = −16. Subtracting 0.1 times this derivative increases the weight to 1.6."
+      ]
+    ],
+    "checks": [
+      [
+        "Why divide every softmax exponential by the same sum?",
+        "That normalization makes all output values add to one while preserving their relative ratios."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Follow one neuron",
+        "paras": [
+          "A feature vector is simply a list of numbers describing one example. A neuron assigns a weight to each number, adds their products, adds a bias and applies an activation function. Start with two features so each contribution can be inspected separately.",
+          "In this example the first feature contributes six and the second subtracts four. The bias then shifts the combined score down by one. ReLU keeps a positive score and replaces a negative score with zero."
+        ],
+        "code": "features, weights, bias = [3, 4], [2, -1], -1\nparts = [x*w for x, w in zip(features, weights)]\nscore = sum(parts) + bias\nprint(parts, score, max(0, score))",
+        "challenge": "What would happen if the second feature increased from 4 to 6?",
+        "answer": "Its negative weight would subtract two more units, taking the score from 1 to −1. ReLU would produce zero.",
+        "output": "[6, -4] 1 1"
+      },
+      {
+        "heading": "Check a derivative numerically",
+        "paras": [
+          "Backpropagation applies the chain rule to intermediate calculations. Before trusting a new derivative, compare it on a small smooth example to a central finite difference: evaluate the loss just above and below a parameter, subtract, and divide by the distance between the two parameter values.",
+          "The step size is a compromise. A large step measures curvature across a wide interval; a very tiny step can amplify rounding error. Avoid testing at a nondifferentiable point such as the kink of ReLU and check several parameter settings. The numerical method is useful for verification, though evaluating a full network twice per parameter is expensive."
+        ],
+        "code": "def loss(w):\n    return (2*w - 3)**2\nw, h = 1.0, 1e-5\nnumerical = (loss(w+h) - loss(w-h)) / (2*h)\nanalytic = 4 * (2*w - 3)\nprint(round(numerical, 5), analytic)",
+        "challenge": "What bug could a single gradient check at an optimum miss?",
+        "answer": "At an optimum the expected gradient can be zero. An implementation returning zero everywhere would pass that case. Include points away from stationary points and vary each parameter independently.",
+        "output": "-4.0 -4.0"
+      },
+      {
+        "heading": "Compute classification loss in log space",
+        "paras": [
+          "When a true class receives a very negative score, its softmax probability can underflow to zero. Taking the logarithm of that rounded probability then fails even if the mathematical loss is finite. Instead compute log-sum-exp of all logits and subtract the true-class logit.",
+          "Subtract the largest logit before exponentiating so each exponential is at most one. Restore that maximum outside the logarithm. This gives the same mathematical loss under a common shift of all scores and avoids producing a tiny true-class probability as an intermediate value."
+        ],
+        "code": "from math import exp, log\ndef log_loss(logits, true_index):\n    peak = max(logits)\n    return peak + log(sum(exp(z-peak) for z in logits)) - logits[true_index]\n\nprint(round(log_loss([1000, 0], 1), 2))\nprint(round(log_loss([1010, 10], 1), 2))",
+        "challenge": "What property would you test to catch loss implementations that depend on the arbitrary zero point of logits?",
+        "answer": "Add the same constant to every logit and check that the loss is unchanged within tolerance. Also test a very unlikely true class, equal logits and the single-class boundary.",
+        "output": "1000.0\n1000.0"
+      }
+    ]
+  },
+  "18": {
+    "title": "From text sequences to language models",
+    "intro": "A next-token model turns a prefix into a distribution over possible next tokens. Tokenization, context construction and the decoding rule each shape what the final text looks like.",
+    "sections": [
+      {
+        "heading": "Tokens and IDs",
+        "paras": [
+          "A tokenizer divides text into units and a vocabulary assigns integer IDs. Units can be characters, words or parts of words. An ID is a lookup key; a larger number does not imply a more important token. Keep training and inference tokenization consistent, including handling of unknown tokens and normalization. A merge-based tokenizer can combine frequent adjacent units into larger pieces."
+        ]
+      },
+      {
+        "heading": "Training examples and masks",
+        "paras": [
+          "From token IDs [2, 5, 9], inputs [2, 5] align with targets [5, 9]. During teacher forcing the known prefix supplies the context for predicting each next position. Padding lets variable-length sequences share a batch shape. A padding mask marks artificial positions and a causal mask controls which earlier positions each predictor may use."
+        ]
+      },
+      {
+        "heading": "Counts and embeddings",
+        "paras": [
+          "A bigram model counts which token followed a given token. Normalizing a row of counts estimates a next-token distribution conditioned on that one previous token. A neural language model can use a larger context. An embedding maps a token ID to learned coordinates. Attention combines value vectors with weights derived from the compatibility of queries and keys, subject to the model's masks."
+        ]
+      },
+      {
+        "heading": "Decoding and evaluation",
+        "paras": [
+          "Greedy decoding chooses the highest-scoring token at each step. Top-k restricts candidates by count, while nucleus selection takes the smallest high-probability prefix reaching a target cumulative mass, with an explicit tie rule. Generation needs a stopping condition such as an end token or a maximum length. Perplexity summarizes how much probability the model assigns to observed target tokens. Compare it across systems only when tokenization and evaluation data make that comparison meaningful."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Teacher-forcing pairs",
+        "A three-token training sequence yields two aligned predictions. At position zero the target is token 5. Supplying that target in the visible context for its own prediction would leak the answer."
+      ],
+      [
+        "Merge token pair",
+        "When merging a with a in [a, a, a], consume the first two positions together and advance past both. The remaining a is still available, yielding [aa, a]."
+      ]
+    ],
+    "checks": [
+      [
+        "Why is selecting the most likely next word repeatedly not a guarantee of the most likely complete sentence?",
+        "The greedy choice optimizes one step. A different first word can lead to much higher probabilities on later steps."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Turn a sentence into training pairs",
+        "paras": [
+          "A language model estimates which token could come next. A token is the unit chosen by a tokenizer. To see the idea, use whole words separated by spaces and give the model one preceding word as context. Training records can then be written as adjacent pairs.",
+          "The two slices below have the same length but start one position apart. Pairing them gives a current word and its observed successor. One-token and empty sentences produce no pairs under this rule."
+        ],
+        "code": "words = \"tea is hot tea is ready\".split()\npairs = list(zip(words[:-1], words[1:]))\nprint(pairs)\nprint([b for a,b in pairs if a == \"is\"])",
+        "challenge": "What can and cannot be predicted from this tiny sample after the word is?",
+        "answer": "Both hot and ready were observed once after is. Their empirical frequencies tie. The data provides no direct evidence for unobserved successors, although a richer model might generalize to them.",
+        "output": "[('tea', 'is'), ('is', 'hot'), ('hot', 'tea'), ('tea', 'is'), ('is', 'ready')]\n['hot', 'ready']"
+      },
+      {
+        "heading": "Smooth counts and evaluate on held-out text",
+        "paras": [
+          "A bigram model assigns a probability proportional to a successor count. A legal but unseen successor gets zero probability, causing infinite log loss on that event. Add-one smoothing adds one count to each candidate in a fixed vocabulary. Its denominator must increase by the vocabulary size so the probabilities still sum to one.",
+          "Smoothing changes all probabilities, including those for frequent words. Choose the vocabulary using training data and define an unknown-token rule. Otherwise evaluation may change the set of possible outputs after the model has already been fitted."
+        ],
+        "code": "vocab = [\"hot\", \"ready\", \"cold\"]\ncounts = {\"hot\": 2, \"ready\": 1}\ndenominator = sum(counts.values()) + len(vocab)\nprobs = [(counts.get(t, 0) + 1) / denominator for t in vocab]\nprint([round(p, 3) for p in probs], round(sum(probs), 3))",
+        "challenge": "Why would adding one only to the numerator of an unseen event be inconsistent?",
+        "answer": "It adds probability mass without accounting for it in the normalization. The resulting values need not sum to one, so they cannot be used as a probability distribution.",
+        "output": "[0.5, 0.333, 0.167] 1.0"
+      },
+      {
+        "heading": "Trace causal attention and its cost",
+        "paras": [
+          "At one position, a query measures compatibility with available keys. Normalize those scores into weights and combine the matching value vectors. A causal mask excludes future positions before normalization. Assigning future positions zero score still lets them receive positive mass because exp(0) equals one.",
+          "In full self-attention, each position can compare against many earlier positions, so the number of pairwise scores grows quadratically with sequence length. During incremental decoding a key–value cache reuses earlier projections at a memory cost; the new query still needs access to relevant prior keys and values. Context limits, padding and positional information affect which entries are valid to reuse."
+        ],
+        "code": "from math import exp\nscores, values = [0.0, 0.0, 9.0], [2, 6, 100]\nposition = 1\nvisible = scores[:position+1]\nweights = [exp(s-max(visible)) for s in visible]\nmixed = sum(w*v for w,v in zip(weights, values)) / sum(weights)\nprint(mixed)",
+        "challenge": "If the future value 100 changes to 10,000, what must hold for the output at position 1? How could you turn that into a test?",
+        "answer": "The output at position 1 must stay fixed. Perturb only future tokens, recompute with the same model in deterministic evaluation mode and compare prefix outputs. A difference indicates future information entered somewhere in the pipeline.",
+        "output": "4.0"
+      }
+    ]
+  },
+  "19": {
+    "title": "Retrieving evidence for an answer",
+    "intro": "A retrieval-augmented system finds relevant material and gives a language model access to it when answering. Retrieval quality and answer quality are separate measurements: a fluent answer can still cite the wrong passage.",
+    "sections": [
+      {
+        "heading": "Indexing documents",
+        "paras": [
+          "Split documents into passages and retain their source IDs and metadata. Smaller chunks isolate precise facts but may lose context; larger chunks retain context while consuming more space. Overlap can keep a fact near a boundary intact. Deduplicate carefully so repeated copies do not dominate the candidate list."
+        ]
+      },
+      {
+        "heading": "Finding and ranking candidates",
+        "paras": [
+          "An inverted index maps terms to documents. Term frequency describes presence within one document, while document frequency counts how many documents contain the term. Inverse document frequency can downweight common terms. Dense retrieval instead compares embedding vectors. A metadata filter can restrict candidates by a field such as collection or language. Define tie-breaking so ranking tests are reproducible."
+        ]
+      },
+      {
+        "heading": "Building the context",
+        "paras": [
+          "Reserve a portion of the model's context window for instructions, the question and the response. Pack retrieved passages into the remaining budget with stable source labels. Word counts in these exercises approximate token counts; a deployed system needs the model's tokenizer. Preserve boundaries between excerpts so an answer can attribute a statement to a specific source."
+        ]
+      },
+      {
+        "heading": "Evaluating the pipeline",
+        "paras": [
+          "Recall at k measures coverage of known relevant documents among the first k. Reciprocal rank rewards retrieving a relevant item near the top. Citation membership checks whether a cited document was available, while checking whether its words actually support a claim requires inspecting the evidence. When retrieval fails, tracing the first stage where the needed passage disappears helps distinguish indexing, ranking and packing problems."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Recall at k",
+        "For ranking [a, b] and relevant IDs [b, c], the first two results include only b. Coverage is one of two relevant IDs, so recall is 0.5."
+      ],
+      [
+        "Overlap chunks",
+        "With [a, b, c, d], width 3 and overlap 1, the first chunk ends at c. Starting the next chunk at c retains the boundary context and yields [c, d]."
+      ]
+    ],
+    "checks": [
+      [
+        "A relevant passage ranks first but never appears in the prompt. Which stage should you inspect?",
+        "Inspect budget calculation and context packing. A high rank cannot help the generator if the passage is dropped before the model receives it."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Find a passage by hand",
+        "paras": [
+          "Imagine a two-page handbook. To answer a question, first find a useful page, then read the answer from it. Retrieval is the first operation. A document collection is a corpus. Breaking a question into searchable units produces tokens. A simple score counts how many different tokens the query shares with each passage.",
+          "Trace the example with a pencil. Split the words, cross out repeated words, then circle the words shared with the query. Each passage keeps its original position so you can retrieve the text after scoring it. A match tells you where to look. A page can contain the same words and still contradict the proposed answer."
+        ],
+        "code": "pages = [\"apples need cool storage\", \"pears grow on trees\"]\nquery = set(\"cool apples\".split())\nfor page in pages:\n    print(len(query & set(page.split())), page)",
+        "challenge": "What happens if the query is “refrigerate fruit”? What should a system do with the scores?",
+        "answer": "Both scores are zero. Picking the first page then reflects its position alone. Offer no match, ask for clarification, or use a second retrieval method that recognizes similar meanings.",
+        "output": "2 apples need cool storage\n0 pears grow on trees"
+      },
+      {
+        "heading": "Measure the shortlist",
+        "paras": [
+          "A search system often hands a shortlist to a more expensive reader. Label which document IDs contain evidence before testing. Precision at k asks what fraction of the returned k documents is relevant. Recall at k asks what fraction of all known relevant documents appeared. The denominators answer different questions.",
+          "For one query, read the ranking from left to right. Extending the cutoff can recover evidence and consume more of the reader’s context budget. Reordering the same shortlist changes which evidence appears early even if recall at the final cutoff stays fixed."
+        ],
+        "code": "relevant = {2, 5, 8}\nranking = [5, 7, 2, 9, 8]\nfor k in [2, 5]:\n    hits = len(relevant.intersection(ranking[:k]))\n    print(k, round(hits / k, 2), round(hits / len(relevant), 2))",
+        "challenge": "If passage 8 contains the only evidence for one half of a two-part question, does a recall of two thirds mean you can answer it?",
+        "answer": "No. Document recall weights labeled passages equally. Track coverage of required facts as well. Two passages stating the same fact cannot replace the missing half of the evidence.",
+        "output": "2 0.5 0.33\n5 0.6 1.0"
+      },
+      {
+        "heading": "Locate the failure in a RAG pipeline",
+        "paras": [
+          "Retrieval-augmented generation supplies retrieved material to a generator. Separate evidence availability from the reader’s ability to use evidence. For answers that require supplied evidence, success requires both. If 80 of 100 queries receive sufficient evidence and 60 of those yield a supported answer, the supported success rate is 60 percent.",
+          "An oracle experiment supplies hand-selected sufficient evidence to the same reader. Keep queries, reader instructions, scoring rules and decoding settings fixed. Pair outcomes by query. The experiment estimates what improving evidence delivery might unlock. A longer oracle passage or different formatting also changes the reader’s task, so record these changes."
+        ],
+        "code": "# Each pair means (sufficient evidence retrieved, supported correct answer).\ntrials = [(True, True), (True, False), (False, False), (True, True)]\navailable = sum(e for e, answer in trials)\nsupported = sum(answer for e, answer in trials if e)\nprint(available / len(trials), round(supported / available, 2))\nprint(supported / len(trials))",
+        "challenge": "How would you evaluate a system that should decline questions outside the handbook?",
+        "answer": "Label answerable and unanswerable queries separately. On the first group measure evidence coverage and supported correctness. On the second measure appropriate abstention and unsupported claims. Inspect citations at the claim level. An always-silent reader can score well on abstention while failing every answerable question.",
+        "output": "0.75 0.67\n0.5"
+      }
+    ]
+  },
+  "20": {
+    "title": "Designing an agent as a controlled loop",
+    "intro": "An agent keeps state, chooses an action, observes the result and decides what to do next. A small explicit loop makes it easier to reason about what actions are possible and when execution should stop.",
+    "sections": [
+      {
+        "heading": "Plans, state and observations",
+        "paras": [
+          "Represent the current goal, completed steps, pending dependencies and collected evidence separately. A plan may be a fixed list or may change after an observation. Observations record what a tool returned. Keeping the requested action and observed outcome as separate records makes it possible to explain a failure and resume from a known state."
+        ]
+      },
+      {
+        "heading": "Tools and contracts",
+        "paras": [
+          "A registry maps permitted names to tool implementations. Validate argument names, types and required fields before dispatch. A boolean is an instance of int in Python, so a schema requiring only integers needs a rule about booleans. Check whether an action is allowed in the current state as well as whether its arguments are valid. A tool result is data supplied to the next decision."
+        ]
+      },
+      {
+        "heading": "Budgets and retries",
+        "paras": [
+          "Bound the number of steps, elapsed time or total tool cost. Check the budget before starting an action so its cost cannot push the run beyond its limit. Retry only failures for which another attempt makes sense. Repeating a side-effecting action may duplicate the effect; stable request IDs and durable records can support safe retries when a tool provides that contract."
+        ]
+      },
+      {
+        "heading": "Memory, completion and evaluation",
+        "paras": [
+          "Keep task-relevant facts, source information and unresolved questions in memory. When trimming conversation history, preserve the context needed to interpret the latest action. Distinguish completion from pausing for a budget or review. Record terminal status and trace data so you can evaluate task success, call failures and cost independently. A repeated state with no progress is a useful signal that the decision loop may be stuck."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Next ready step",
+        "If step b needs a and neither is complete, scanning b first does not make it ready. Step a can run immediately. After it finishes, reevaluate prerequisites before choosing the next step."
+      ],
+      [
+        "Enforce tool cost",
+        "With a budget of 3, a search costing 1 and a read costing 2 both fit. An unknown next tool has no defined execution contract, so the executable prefix ends there."
+      ]
+    ],
+    "checks": [
+      [
+        "A tool call succeeded but its reply was lost. What makes a blind retry risky?",
+        "The action may already have changed external state. A repeated request can duplicate that effect unless the tool handles duplicates or its status can be reconciled."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Follow one tool call",
+        "paras": [
+          "An agent is a program that chooses a next action using its current state and observations. A tool is a function the program can call. Begin with a deterministic choice so you can follow every step without a model or account. Here a small dictionary represents the world the agent can observe.",
+          "Trace one cycle. A request names a tool and an argument. The dispatcher looks up the permitted function. Calling the function produces an observation. The controller can now decide whether to finish or request another observation. Keep that decision separate from the tool itself."
+        ],
+        "code": "stock = {\"pens\": 4}\ndef count(item):\n    return stock.get(item, 0)\n\ntools = {\"count\": count}\nrequest = (\"count\", \"pens\")\nname, argument = request\nprint(tools[name](argument))",
+        "challenge": "Would returning zero for an unknown item distinguish “never catalogued” from “sold out”?",
+        "answer": "No. If the distinction matters, return a structured observation with separate found and quantity fields. The controller can branch on the first field before interpreting the quantity.",
+        "output": "4"
+      },
+      {
+        "heading": "Budget decisions and retries",
+        "paras": [
+          "A controller needs terminal states. Give each run a step budget, define which observations mean success, and distinguish a temporary failure from an invalid request. When a tool keeps returning a temporary failure, each retry must consume budget or the controller may never finish.",
+          "A read can usually be repeated without changing the world. A write may already have succeeded before its response was lost. Blindly retrying a write can duplicate its effect. Give each logical request a stable identity across attempts and make the tool record completed effects where it performs the update."
+        ],
+        "code": "responses = iter([\"busy\", \"busy\", \"ready\"])\nfor attempt in range(1, 4):\n    status = next(responses)\n    print(attempt, status)\n    if status == \"ready\":\n        break\nelse:\n    print(\"budget exhausted\")",
+        "challenge": "What changes if the last response is also busy? Why use the loop’s else block?",
+        "answer": "The third attempt exhausts the range and the else block runs. A break skips that block. This separates finishing successfully on the last permitted step from running out of steps without success.",
+        "output": "1 busy\n2 busy\n3 ready"
+      },
+      {
+        "heading": "Recover a workflow after interruption",
+        "paras": [
+          "Suppose a local task agent records a reminder and its worker stops before acknowledging the request. A replacement worker sees the request again. The correctness requirement is one reminder per logical request even across restarts. Give the request an ID at creation time, persist it with the reminder, and make the database enforce uniqueness.",
+          "This example replays the same request twice against one table. A durable installation uses a database file. For a separate external delivery service, committing a local row and sending a message are two independent effects. Store the pending delivery alongside the reminder in one transaction, then let a worker replay it using a stable delivery ID that the receiver deduplicates."
+        ],
+        "code": "import sqlite3\nwith sqlite3.connect(\":memory:\") as db:\n    db.execute(\"CREATE TABLE reminders (id TEXT PRIMARY KEY, note TEXT)\")\n    for key in [\"req-7\", \"req-7\"]:\n        db.execute(\"INSERT INTO reminders VALUES (?, ?) ON CONFLICT(id) DO NOTHING\",\n                   (key, \"Water the plants\"))\n    print(db.execute(\"SELECT COUNT(*) FROM reminders\").fetchone()[0])",
+        "challenge": "What if the same ID is replayed with different reminder text?",
+        "answer": "Store the original request or a canonical payload fingerprint. Compare it with the replay and reject conflicting reuse. A uniqueness constraint prevents duplicate rows but silently ignoring conflicting text can report the wrong outcome to the caller.",
+        "output": "1"
+      }
+    ]
+  },
+  "21": {
+    "title": "Calendar dates, instants and elapsed time",
+    "intro": "“Tomorrow at nine” is a calendar instruction. “In 24 hours” is an elapsed duration. These can refer to different instants when a location changes its UTC offset.",
+    "sections": [
+      {
+        "heading": "Dates, times and durations",
+        "paras": [
+          "A date identifies a calendar day. A datetime also includes a time of day and may carry timezone information. Subtracting compatible datetimes yields a timedelta. Use total_seconds() for the entire elapsed duration; the seconds attribute alone is only the sub-day component. Adding a timedelta of days to a date lets calendar arithmetic handle month and year boundaries."
+        ]
+      },
+      {
+        "heading": "Offsets and local time",
+        "paras": [
+          "A numeric offset specifies how far a displayed time is from UTC at that instant. A named time zone can have different offsets on different dates. For elapsed time across local clock changes, convert aware timestamps to UTC before subtracting them. For a recurring local appointment, retain the intended local time and zone. A local time around a clock change can be ambiguous or nonexistent and needs a policy."
+        ]
+      },
+      {
+        "heading": "Calendars and week numbers",
+        "paras": [
+          "Month lengths vary, and leap years follow Gregorian rules. Use calendar functions when moving to a month end; adding 30 days does not reliably reach the next month. An ISO week starts on Monday and its week-year can differ from the calendar year near January 1. Use a complete (week-year, week number) key when grouping weekly reports."
+        ]
+      },
+      {
+        "heading": "Intervals and schedules",
+        "paras": [
+          "A half-open interval includes its start date and excludes the end. This convention makes neighboring intervals meet cleanly and gives an empty interval when both boundaries coincide. For business days define which weekdays count and whether holidays are available. For a next-occurrence calculation, explicitly decide if today itself qualifies."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Week start",
+        "For a Sunday, weekday() gives 6. Subtracting six days reaches the Monday of the same week, even if that Monday falls in the previous month or year."
+      ],
+      [
+        "UTC conversion",
+        "Local midnight plus 30 minutes at offset +05:30 corresponds to 19:00 UTC on the previous day. Converting the instant correctly can therefore change both its hour and its calendar date."
+      ]
+    ],
+    "checks": [
+      [
+        "Two appointments end and start at exactly 11:00. How much overlap do half-open intervals assign?",
+        "Zero. The first appointment excludes its ending instant and the second begins there."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Count calendar days",
+        "paras": [
+          "A date identifies a calendar day. Python represents a date with a year, month and day. Subtracting two dates produces a duration called a timedelta. Adding a duration to a date walks across month and year boundaries using calendar rules.",
+          "Start at February 28 in the example and mark the next two dates on paper. The year 2024 contains a leap day. The difference counts the number of midnight boundaries between these dates. Counting both dates as days of attendance would answer a different question."
+        ],
+        "code": "from datetime import date, timedelta\nstart = date(2024, 2, 28)\nend = start + timedelta(days=2)\nprint(end)\nprint((end - start).days)",
+        "challenge": "How many calendar dates are included if both the start and end are attendance days?",
+        "answer": "Three: February 28, February 29 and March 1. For an inclusive, nonempty range of whole dates, add one to the difference in days.",
+        "output": "2024-03-01\n2"
+      },
+      {
+        "heading": "Define reporting windows precisely",
+        "paras": [
+          "A monthly report needs a rule for events exactly at midnight. Use a half-open interval: include the start instant and exclude the next period’s start. Consecutive windows then touch without overlap or gaps. The rule works at any timestamp precision.",
+          "Normalize comparable timestamps onto a consistent timeline. A local business month must use boundaries constructed in the business time zone before conversion to UTC. Simply using UTC midnight can assign late-evening local events to the wrong billing month."
+        ],
+        "code": "from datetime import datetime\nstart = datetime.fromisoformat(\"2024-05-01T00:00:00+00:00\")\nend = datetime.fromisoformat(\"2024-06-01T00:00:00+00:00\")\nfor stamp in [\"2024-05-31T20:00:00-04:00\", \"2024-05-31T19:59:59-04:00\"]:\n    event = datetime.fromisoformat(stamp)\n    print(start <= event < end)",
+        "challenge": "Why avoid an upper limit of 23:59:59 on May 31?",
+        "answer": "Higher-precision events may arrive after that second begins. Filtering strictly before the next boundary includes every representable earlier instant without guessing the clock’s precision.",
+        "output": "False\nTrue"
+      },
+      {
+        "heading": "Separate wall time from elapsed time",
+        "paras": [
+          "When a region turns its clocks back, the same wall-clock reading can occur twice. A repeated appointment such as “01:30 every Sunday” describes a local scheduling rule. A stopwatch measures elapsed time between instants. Resolving the rule into an instant requires a named zone and a policy for repeated or missing local times.",
+          "The program supplies two known offsets explicitly to model a repeated hour. Convert to UTC before subtracting when you want elapsed time across clock changes. Fixed offsets identify the two example instants; forecasting future local appointments requires the region’s time-zone rules."
+        ],
+        "code": "from datetime import datetime, timezone\nfirst = datetime.fromisoformat(\"2024-11-03T01:30:00-04:00\")\nsecond = datetime.fromisoformat(\"2024-11-03T01:30:00-05:00\")\nfor instant in [first, second]:\n    print(instant.astimezone(timezone.utc).isoformat())\nprint((second - first).total_seconds() / 3600)",
+        "challenge": "What should a calendar store for a recurring 09:00 appointment if the region later changes its clock rules?",
+        "answer": "Keep the local time, recurrence rule, named time zone and ambiguity policy as the intended schedule. Resolve future occurrences using the relevant rules. Preserve the actual instant for completed events so later rule changes do not alter their history.",
+        "output": "2024-11-03T05:30:00+00:00\n2024-11-03T06:30:00+00:00\n1.0"
+      }
+    ]
+  },
+  "22": {
+    "title": "Preparing data that a chart can explain",
+    "intro": "Start with the comparison a reader needs to make. A bar chart compares categories, a line chart follows an ordered sequence, and a scatterplot shows relationships between paired measurements. Each requires a different input shape.",
+    "sections": [
+      {
+        "heading": "From rows to visual marks",
+        "paras": [
+          "Decide what one mark represents. If a bar represents total sales in a region, aggregate transaction rows by region before drawing the bars. If it represents the average sale, also track the number of observations. Define an ordering rule so colors and category positions remain meaningful when the data changes."
+        ]
+      },
+      {
+        "heading": "Scales and coordinates",
+        "paras": [
+          "A linear scale maps a value to a fraction of the data range and then to a pixel coordinate. With data limits 0 and 10 and a width of 100, the value 5 maps to 50. Decide how to handle values outside the limits and what a constant range means. A bar's length encodes magnitude, so its baseline is an important part of how comparisons are read."
+        ]
+      },
+      {
+        "heading": "Bins, stacks and proportions",
+        "paras": [
+          "A histogram groups numeric observations into intervals and counts observations in each. Document which bin receives an observation exactly on an edge, especially the maximum. A stacked bar starts each segment at the cumulative height of earlier segments. A pie slice uses a fraction of the overall total to set its angle; when the total is zero there are no meaningful proportions to draw."
+        ]
+      },
+      {
+        "heading": "Missing observations and reduction",
+        "paras": [
+          "Connecting across a missing measurement can imply an observed trend where no evidence exists. Split a line into segments if a missing value should break it. Zero remains a measured value. Downsampling by block means reduces point count but may hide peaks, and an incomplete final block needs a policy. Validate the result using a small input whose marks and coordinates you can draw by hand."
+        ]
+      }
+    ],
+    "examples": [
+      [
+        "Stack heights",
+        "For segments [1, 2], start at zero. The first segment spans [0, 1] and the second [1, 3]. Reset the baseline when starting another bar."
+      ],
+      [
+        "Line gaps",
+        "For [1, None, 2, 3], preserve index 0 as one segment and indices 2 and 3 as another. Removing None and renumbering would shift the later observations along the horizontal axis."
+      ]
+    ],
+    "checks": [
+      [
+        "Why might a line of block averages conceal a short spike?",
+        "A single large value shares its block with several ordinary observations. Their mean dilutes the peak. If extremes matter, also retain a block minimum and maximum."
+      ]
+    ],
+    "stages": [
+      {
+        "heading": "Turn observations into bars",
+        "paras": [
+          "A categorical chart starts with observations such as one vote per person. Before drawing anything, decide what one mark means. Here each hash mark represents one vote. Counting identical labels converts a list of individual observations into one number per category.",
+          "Build a tally on paper while reading the votes from left to right. The loop displays the tally in a declared order. Every bar starts at zero, so twice the length represents twice as many votes. The same reasoning applies when a plotting library draws rectangles."
+        ],
+        "code": "from collections import Counter\nvotes = [\"tea\", \"water\", \"tea\", \"milk\"]\ncounts = Counter(votes)\nfor drink in [\"milk\", \"tea\", \"water\"]:\n    print(drink, \"#\" * counts[drink])",
+        "challenge": "What could make a zero-length bar misleading?",
+        "answer": "A zero is meaningful only if the category was observed or explicitly eligible and received no votes. Missing responses or an unmeasured category need a different label from a measured zero.",
+        "output": "milk #\ntea ##\nwater #"
+      },
+      {
+        "heading": "Read the area of a histogram",
+        "paras": [
+          "A histogram groups numerical observations into intervals. With equal bin widths, counts and count density give bars of proportional height. Unequal widths change the interpretation: a wide bar covers more of the horizontal axis. To make area encode probability, divide each bin count by the sample size and its width.",
+          "Here the first interval has width one and the second has width three. They have the same count. Multiply each displayed height by its width to recover the probability in the interval. Specify which bin owns each boundary before counting the observations."
+        ],
+        "code": "widths = [1, 3]\ncounts = [6, 6]\ntotal = sum(counts)\nfor width, count in zip(widths, counts):\n    density = count / (total * width)\n    print(round(density, 3), density * width)",
+        "challenge": "Could a valid probability density exceed one?",
+        "answer": "Yes. Concentrating probability 0.5 in an interval of width 0.1 yields height 5. The area is 0.5. A chart should label the y-axis with density and the appropriate inverse unit.",
+        "output": "0.5 0.5\n0.167 0.5"
+      },
+      {
+        "heading": "Diagnose a reversal after pooling",
+        "paras": [
+          "Two methods may rank one way within every subgroup and reverse when the groups are pooled. Overall success is a weighted average of subgroup rates, and each method may have a different mixture of easy and difficult cases. Before interpreting a chart, identify its denominator and the population it represents.",
+          "Below each pair records successes and attempts. Compute the rate separately for easy and difficult cases. Then pool successes and attempts. Method A handles many difficult cases while B handles many easy ones. A chart of overall percentages hides that allocation."
+        ],
+        "code": "for method, groups in {\"A\": [(9, 10), (30, 100)],\n                       \"B\": [(80, 100), (2, 10)]}.items():\n    per_group = [wins / tries for wins, tries in groups]\n    pooled = sum(w for w, t in groups) / sum(t for w, t in groups)\n    print(method, per_group, round(pooled, 3))",
+        "challenge": "Which display would help a reader decide whether to use A or B for a new population?",
+        "answer": "Show subgroup rates alongside sample sizes. If the target mixture is known, weight both methods by that same mixture and report the assumption. The result can support comparison, while causal claims still require evidence about how cases were assigned.",
+        "output": "A [0.9, 0.3] 0.355\nB [0.8, 0.2] 0.745"
+      }
+    ]
+  }
+}

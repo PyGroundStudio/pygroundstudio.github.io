@@ -1,0 +1,245 @@
+"use strict";
+const app = document.querySelector("#app");
+const key = document.querySelector('meta[name="studio-key"]').content;
+let days, progress, saveTimer, saves = Promise.resolve();
+let theory;
+const pending = new Map();
+const outcomes = new Map();
+const busy = new Set();
+const esc = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = id => String(id).padStart(2,"0");
+const dayLink = id => (id>100 ? "#practice/" : "#day/") + id;
+const complete = id => Boolean(progress[id]?.completed);
+const starter = d => d.id === 1 ? '# Change the message inside the quotes.\nprint("Hi!")\n' : "def solve(" + d.args + "):\n    # Write your answer here.\n    pass\n";
+function codeFor(d){return d.id===1 ? d.solution : "def solve("+d.args+"):\n"+d.solution.split("\n").map(l=>"    "+l).join("\n")}
+async function post(action, day, code){
+    if (window.offlineStudio) return window.offlineStudio.post(action, day, code, custom.get(day));
+    const r = await fetch("/api/"+action,{method:"POST",headers:{"Content-Type":"application/json","X-Studio-Key":key},body:JSON.stringify({day,code,sample:action==="run"?custom.get(day):undefined})});
+    const data = await r.json();
+    if(data.error) throw Error(data.error);
+    return data;
+}
+function saveLabel(id, label){if(location.hash===dayLink(id) && document.querySelector("#saved")) document.querySelector("#saved").textContent=label}
+function flush(){
+    clearTimeout(saveTimer);
+    for(const [id,code] of pending){
+        pending.delete(id);
+        saves=saves.then(()=>post("save",id,code)).then(()=>{if(progress[id]?.code===code) saveLabel(id,"Draft saved")}).catch(()=>{if(progress[id]?.code===code) pending.set(id,code); saveLabel(id,"Save failed · retry by editing")});
+    }
+    return saves;
+}
+window.addEventListener("pagehide",()=>{
+    for(const [day,code] of pending){
+        if(window.offlineStudio) window.offlineStudio.save(day,code);
+        else fetch("/api/save",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json","X-Studio-Key":key},body:JSON.stringify({day,code})}).catch(()=>{});
+    }
+});
+function showResults(id){
+    if(location.hash!==dayLink(id)) return;
+    const box=document.querySelector(".results"), data=outcomes.get(id);
+    if(!box || !data) return;
+    if(data.message){box.textContent=data.message;return}
+    const count=data.results.filter(r=>r.passed).length;
+    box.innerHTML='<p class="'+(count===data.results.length?'ok':'fail')+'">'+(data.completed?'Accepted · ':data.sample?'Run · ':'Submission · ')+count+' / '+data.results.length+' passed</p>'+data.results.map((r,i)=>'<details '+(!r.passed?'open':'')+'><summary>Case '+(i+1)+' · '+(r.passed?'Passed':'Try again')+'</summary><pre class="case">'+esc('Input: '+r.call+'\nExpected: '+r.expected_text+'\n'+(r.error || 'Actual: '+r.actual)+(r.output?'\nConsole: '+r.output:''))+'</pre></details>').join('')+(data.completed ? continuation(id) : "");
+}
+async function execute(id,action){
+    if(busy.has(id))return;
+    busy.add(id);
+    const code=document.querySelector("textarea").value;
+    outcomes.set(id,{message:"Running Python…"});showResults(id);
+    document.querySelectorAll(".actions button").forEach(b=>b.disabled=true);
+    try{
+        await flush();
+        const result=await post(action,id,code);
+        if(result.completed){progress[id] ||= {}; progress[id].completed=true; if(location.hash===dayLink(id))document.querySelector("#daystatus").textContent="✓ Solved"; const counter=document.querySelector('#progressCount'); if(counter && location.hash===dayLink(id))counter.textContent=progressLabel(days[id-1])}
+        outcomes.set(id,{...result,sample:action==="run"});
+    }catch(e){outcomes.set(id,{message:e.message})}
+    finally{
+        busy.delete(id);showResults(id);
+        if(location.hash===dayLink(id)) document.querySelectorAll(".actions button").forEach(b=>b.disabled=false);
+        else if(!location.hash.startsWith("#day/")) route();
+    }
+}
+const $ = selector => document.querySelector(selector);
+const custom = new Map();
+function difficulty(id){
+    if(days[id-1]?.difficulty) return days[id-1].difficulty;
+    if ([30,55,70,79,80,90,100].includes(id)) return "Hard";
+    if ([26,27,28,29,38,39,40,44,46,49,50,52,57,59,60,62,64,65,66,68,74,78,82,83,87,95,98].includes(id)) return "Medium";
+    return "Easy";
+}
+const levels = ["Easy","Medium","Hard"];
+let topicGroups = new Map();
+function bankFor(question){
+    return question?.topic ? topicGroups.get(question.topic) : days.slice(0,100);
+}
+function progressLabel(question){
+    const bank = bankFor(question);
+    return bank.filter(item=>complete(item.id)).length+" / "+bank.length+" solved";
+}
+function continuation(id){
+    const question=days[id-1], next=days[id];
+    if(!next || next.topic!==question.topic) return "";
+    const label=question.topic?"Next question":"Continue to day "+next.id;
+    return '<a class="button" href="'+dayLink(next.id)+'">'+label+' →</a>';
+}
+function toolbar(question){
+    const navigation = question ? [-1,1].map(offset=>{
+        const target=days[question.id-1+offset];
+        if(!target || target.topic!==question.topic) return "";
+        return '<a class="button" href="'+dayLink(target.id)+'" aria-label="'+(offset<0?"Previous":"Next")+' problem">'+(offset<0?"‹":"›")+'</a>';
+    }).join("") : "";
+    const list=question?.topic?"#topic/"+question.topic:"#path";
+    return '<div class="toolbar"><nav class="topnav"><a class="brand homeBrand" href="#home" aria-label="Python Fieldwork home">ƒ</a><a class="button" href="#topics">Topic index</a><a class="button" href="'+list+'">Problem List</a>'+navigation+'</nav><div class="actions">'+(question?'<button id="run">▷ &nbsp;Run</button> <button id="submit" class="submit">↑ &nbsp;Submit</button>':'')+'</div><span id="progressCount">'+(question?progressLabel(question):'<a href="#path">100-day path →</a>')+'</span></div>';
+}
+let lastProblem;
+function landing(){
+    const path = days.slice(0,100);
+    const solved = path.filter(d=>complete(d.id)).length;
+    let recent = lastProblem;
+    try { recent ??= Number(localStorage.getItem("fieldwork-last-problem")); } catch {}
+    const draft = days.find(d=>progress[d.id]?.code && !complete(d.id));
+    const next = (days[recent-1] && !complete(recent) && days[recent-1]) || draft || path.find(d=>!complete(d.id));
+    const nextLabel = !next ? "Review the 100-day path" : next.topic ? "Resume topic practice" :
+        (recent || draft || solved ? "Continue with day " : "Start day ")+next.id;
+    const guides = [
+        [1,"Python foundations","Learn how names, numbers and expressions become a working program.","x = 3"],
+        [15,"Data science","Summarize observations and reason about what your data can tell you.","μ"],
+        [18,"Language models","Follow text from tokens to predictions and causal attention.","[ ]"]
+    ];
+    app.innerHTML = `<div class="fieldHome">
+      <header class="fieldHeader"><a href="#home" class="wordmark"><span aria-hidden="true" class="fieldLogo">ƒ</span>Python Fieldwork</a><nav aria-label="Curriculum"><a href="#path">100-day path</a><a href="#topics">Topic index</a></nav></header>
+      <section class="fieldHero"><div class="heroCopy"><h1>Learn Python,<br><em>one day at a time.</em></h1>
+      <p>Write your first line of Python, then build toward data science, machine learning and AI agents through daily practice.</p>
+      <div class="heroActions"><a class="startLesson" href="${next?dayLink(next.id):'#path'}">${esc(nextLabel)}</a><a class="seePath" href="#path">Explore the path</a></div>
+      <div class="dayProgress"><progress aria-label="Completed days" value="${solved}" max="100"></progress><span>${solved} of 100 days complete</span></div></div>
+      <div class="notebookField"><div class="lessonSheet"><div class="binding" aria-hidden="true"></div><div class="sheetMeta">DAY 01 <span>PYTHON</span></div><h2>Hello, Python</h2>
+      <code><b>print</b>(<i>"Hello, Python!"</i>)</code><div class="sheetOutput"><small>Output</small><samp>Hello, Python!</samp></div></div></div></section>
+      <section class="fieldGuides"><div class="guideHeading"><div><h2>Explore the topic guides</h2><p>Study the theory, then try 100 graded questions in each topic.</p></div><a href="#topics">All ${topicGroups.size} topics</a></div>
+      <div class="guideShelf">${guides.map(([id,name,desc,mark])=>`<a class="guideTile" href="#theory/${id}"><span class="guideMark" aria-hidden="true">${mark}</span><h3>${name}</h3><p>${desc}</p></a>`).join("")}</div></section></div>`;
+    window.scrollTo(0,0);
+}
+function topicIndex(){
+    app.innerHTML=toolbar()+'<section class="library box"><div class="body"><h1>Python topic index</h1><p class="muted">'+topicGroups.size+' topics · '+(days.length-100).toLocaleString()+' practice questions</p><div class="filters"><input id="search" type="search" placeholder="Find a topic or skill, e.g. recursion" aria-label="Search topics and skills"></div><div id="topicCards" class="topicCards"></div></div></section>';
+    function filter(){
+        const term=$("#search").value.trim().toLowerCase();
+        const cards=[];
+        for(const [id,bank] of topicGroups){
+            if(!bank.some(q=>(q.track+" "+q.title).toLowerCase().includes(term)))continue;
+            const counts=levels.map(level=>'<span class="'+level.toLowerCase()+'">'+bank.filter(q=>q.difficulty===level).length+' '+level+'</span>').join(' · ');
+            const solved=bank.filter(q=>complete(q.id)).length;
+            cards.push('<article class="topicCard"><h2><a href="#topic/'+id+'">'+esc(bank[0].track)+'</a></h2><div>'+counts+'</div><progress max="'+bank.length+'" value="'+solved+'"></progress><small>'+solved+' / '+bank.length+' solved</small><nav class="studyLinks"><a href="#theory/'+id+'">Read theory</a><a href="#topic/'+id+'">Practice questions →</a></nav></article>');
+        }
+        $("#topicCards").innerHTML=cards.join("") || "No matching topics.";
+    }
+    $("#search").oninput=filter;filter();
+}
+function studyNavigation(topic,reading){
+    return '<nav class="studyLinks chapterTabs" aria-label="Topic sections"><a href="#theory/'+topic+'" '+(reading?'aria-current="page"':'')+'>Theory</a><a href="#topic/'+topic+'" '+(reading?'':'aria-current="page"')+'>Practice questions</a></nav>';
+}
+function theoryView(topic, requestedLevel){
+    const bank=topicGroups.get(topic), guide=theory[topic];
+    const prose=text=>esc(text).replace(/\^([^\^]+)\^/g,"<code>$1</code>");
+    const sections=guide.sections.map((part,i)=>'<section id="chapter-'+i+'"><h2>'+esc(part.heading)+'</h2>'+part.paras.map(p=>'<p>'+prose(p)+'</p>').join("")+'</section>').join("");
+    const conceptQuestions=bank.filter(q=>!q.title.includes(" · "));
+    const codeSample=q=>'<pre><code>'+esc(codeFor(q))+'</code></pre><pre class="exampleRun">'+esc(q.sample.call+'\n→ '+q.sample.expected_text)+'</pre>';
+    const practice=q=>'<a class="theoryLink" href="'+dayLink(q.id)+'">Practice '+esc(q.title)+' →</a>';
+    const examples=guide.examples.map(([name,walkthrough])=>{
+        const q=conceptQuestions.find(item=>item.title===name);
+        return '<section class="worked"><h3>'+esc(name)+'</h3><p>'+prose(walkthrough)+'</p>'+codeSample(q)+practice(q)+'</section>';
+    }).join("");
+    const reference=conceptQuestions.map(q=>'<details><summary>'+esc(q.title)+'</summary><p>'+esc(q.task)+'</p>'+codeSample(q)+practice(q)+'</details>').join("");
+    const checks=guide.checks.map(([prompt,answer])=>'<p>'+prose(prompt)+'</p><details><summary>Reveal answer</summary><p>'+prose(answer)+'</p></details>').join("");
+    const names=["Beginner","Intermediate","Advanced","Expert","Skill reference"];
+    const keys=["beginner","intermediate","advanced","expert","reference"];
+    const level=Math.max(0, keys.indexOf(requestedLevel));
+    const link=i=>"#theory/"+topic+"/"+keys[i];
+    const titles=[guide.stages[0].heading,guide.title,guide.stages[1].heading,guide.stages[2].heading,"Skill reference"];
+    const menu=names.map((name,i)=>'<a href="'+link(i)+'" '+(level===i?'aria-current="page"':'')+'>'+name+'</a>').join("");
+    const stageContent=stage=>stage.paras.map(p=>'<p>'+prose(p)+'</p>').join("")
+        +'<h3>Predict the output</h3><pre><code>'+esc(stage.code)+'</code></pre><details><summary>Show Python output</summary><pre class="exampleRun">'+esc(stage.output)+'</pre></details>'
+        +'<h3>Check your reasoning</h3><p>'+prose(stage.challenge)+'</p><details><summary>Reveal explanation</summary><p>'+prose(stage.answer)+'</p></details>';
+    const prerequisites=[[],[1],[1,2],[1,2],[2,4],[5],[4,5],[3,5],[4],[4,8],[2,5],[5,8],[5,7],[2,4,5],[4,5],[15],[16],[3,17],[4,18],[5,10],[1,3],[15]];
+    const earlier=prerequisites[topic-1];
+    let body;
+    if(level===0 || level===2 || level===3){
+        body=stageContent(guide.stages[level===0?0:level-1]);
+        if(level===0 && earlier.length){
+            body+='<aside class="prior"><strong>Foundations used here</strong><div class="studyLinks">'+earlier.map(id=>'<a href="#theory/'+id+'">'+esc(topicGroups.get(id)[0].track)+'</a>').join("")+'</div></aside>';
+        }
+    }else if(level===1){
+        body='<p class="intro">'+prose(guide.intro)+'</p>'+sections+'<section><h2>Worked examples</h2>'+examples+'</section><section><h2>Check your understanding</h2>'+checks+'</section>';
+    }else{
+        body=reference;
+    }
+    const next=level<3?'<a href="'+link(level+1)+'">Continue to '+names[level+1]+' →</a>':'<a href="#topic/'+topic+'">Open practice questions →</a>';
+    app.innerHTML=toolbar()+'<section class="library box reader"><div class="body"><a href="#topics" class="muted">← Topic index</a><h1>'+esc(bank[0].track)+'</h1>'+studyNavigation(topic,true)+'<div class="readerLayout"><nav class="contents studyLevels" aria-label="Theory levels"><strong>Learning path</strong>'+menu+'</nav><article class="chapter"><span class="levelLabel">'+names[level]+'</span><h2>'+esc(titles[level])+'</h2>'+body+'<nav class="studyLinks levelFooter">'+next+'</nav></article></div></div></section>';
+    window.scrollTo(0,0);
+}
+function pathView(topic){
+    const bank = topic ? topicGroups.get(topic) : days.slice(0,100);
+    const title = topic ? bank[0].track : "100 Days of Python";
+    app.innerHTML=toolbar()+'<section class="library box"><div class="body">'+(topic?'<a href="#topics" class="muted">← Topic index</a>':'')+'<h1>'+esc(title)+'</h1><div class="muted">'+progressLabel(bank[0])+'</div><div class="filters"><input id="search" type="search" placeholder="Search questions" aria-label="Search questions"><select id="level" aria-label="Filter by difficulty"><option value="">All difficulties</option>'+levels.map(level=>'<option>'+level+'</option>').join("")+'</select><select id="status" aria-label="Filter by status"><option>All statuses</option><option>Unsolved</option><option>Solved</option></select></div><div id="rows"></div></div></section>';
+    if(topic) $(".library h1").insertAdjacentHTML("afterend",studyNavigation(topic,false));
+    function filter(){
+        const term=$("#search").value.trim().toLowerCase(),level=$("#level").value,status=$("#status").value;
+        const visible=bank.filter(d=>((d.number||d.id)+" "+d.title+" "+d.track).toLowerCase().includes(term) && (!level || difficulty(d.id)===level) && (status==="All statuses" || complete(d.id)===(status==="Solved")));
+        $("#rows").innerHTML=visible.map(d=>'<a class="problem" href="'+dayLink(d.id)+'"><span>'+ (complete(d.id)?'✓':'○')+'</span><span>'+(d.number||d.id)+'. '+esc(d.title)+'</span><span class="muted">'+esc(d.track)+'</span><span class="'+difficulty(d.id).toLowerCase()+'">'+difficulty(d.id)+'</span></a>').join("") || "No matching questions.";
+    }
+    $("#search").oninput=filter;$("#status").onchange=filter;$("#level").onchange=filter;filter();
+}
+
+
+function lesson(d){
+    lastProblem = d.id;
+    try { localStorage.setItem("fieldwork-last-problem",String(d.id)); } catch {}
+    const sample=d.sample;
+    const tabs=(items)=>'<div class="tabs">'+items.map(([id,text],i)=>'<button id="'+id+'" class="'+(i?'':'active')+'">'+text+'</button>').join('')+'</div>';
+    app.innerHTML=toolbar(d)+'<div class="layout"><section class="box">'+tabs([['desc','▤ &nbsp;Description'],['hint','Hint'],['solution','Solution']])+'<div class="body"><h1>'+(d.number||d.id)+'. '+esc(d.title)+'</h1><div class="tags"><span class="pill '+difficulty(d.id).toLowerCase()+'">'+difficulty(d.id)+'</span><span class="pill">'+esc(d.track)+'</span><span class="ok" id="daystatus">'+(complete(d.id)?'✓ Solved':'')+'</span></div><div id="brief"></div></div></section><div class="right"><section class="box"><div class="bar"><b>&lt;/&gt;</b> &nbsp;Code</div><div class="lang">Python 3</div><div class="editing"><div aria-hidden="true" class="gutter"></div><textarea wrap="off" spellcheck="false" maxlength="32000" aria-label="Python code editor"></textarea></div><div class="saved" id="saved">Python 3</div></section><section class="box">'+tabs([['case','☑ &nbsp;Testcase'],['result','Test Result']])+'<div class="bottom"><div id="test"><strong>Case 1</strong><label>Function call<input id="args" class="field"></label><label>Expected output<input id="expected" class="field"></label></div><div class="results" role="status" hidden></div></div></section></div></div>';
+    if(d.topic) $(".tags").insertAdjacentHTML("beforeend",'<a class="theoryLink" href="#theory/'+d.topic+'">Read theory</a>');
+    $("#test strong").textContent = d.caseCount === 1 ? "1 submission test" : "Run this example · Submit checks all "+d.caseCount+" cases";
+    const brief=$("#brief");
+    function select(ids,selected){for(const id of ids)$("#"+id).classList.toggle("active",id===selected)}
+    function info(tab){
+        select(["desc","hint","solution"],tab);
+        brief.innerHTML=tab==="desc"?'<p>'+esc(d.task)+'</p><h3>Example 1</h3><pre>'+esc("Input: "+sample.call+"\nOutput: "+sample.expected_text)+'</pre><h3>Learn the concept</h3><p>'+esc(d.lesson)+'</p>':tab==="hint"?'<h3>Hint 1</h3><p>'+esc(d.lesson)+'</p>':'<h3>Python solution</h3><pre>'+esc(codeFor(d))+'</pre>';
+    }
+    for(const id of ["desc","hint","solution"])$("#"+id).onclick=()=>info(id);
+    info("desc");
+    const inputs=custom.get(d.id) || {call:sample.call,expected:sample.expected_text};
+    $("#args").value=inputs.call;$("#args").readOnly=d.id===1;$("#args").parentElement.firstChild.textContent=d.id===1?"Input":"Function call";$("#expected").value=inputs.expected;
+    function capture(){custom.set(d.id,{call:$("#args").value,expected:$("#expected").value})}
+    $("#args").oninput=capture;$("#expected").oninput=capture;
+    function consoleTab(id){select(["case","result"],id);$("#test").hidden=id!=="case";$(".results").hidden=id!=="result"}
+    $("#case").onclick=()=>consoleTab("case");$("#result").onclick=()=>consoleTab("result");
+    const editor=$("textarea");editor.value=progress[d.id]?.code??starter(d);
+    function gutter(){$(".gutter").textContent=editor.value.split("\n").map((_,i)=>i+1).join("\n");$(".gutter").scrollTop=editor.scrollTop}
+    gutter();editor.onscroll=()=>{$(".gutter").scrollTop=editor.scrollTop};
+    editor.oninput=()=>{gutter();progress[d.id] ||= {};progress[d.id].code=editor.value;pending.set(d.id,editor.value);saveLabel(d.id,"Saving…");clearTimeout(saveTimer);saveTimer=setTimeout(flush,350)};
+    function run(action){capture();consoleTab("result");execute(d.id,action)}
+    editor.onkeydown=e=>{if(e.key==="Tab"&&!e.shiftKey){e.preventDefault();editor.setRangeText("    ",editor.selectionStart,editor.selectionEnd,"end");editor.oninput()}if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();run(e.shiftKey?"submit":"run")}};
+    $("#run").onclick=()=>run("run");$("#submit").onclick=()=>run("submit");
+    document.querySelectorAll(".actions button").forEach(b=>b.disabled=busy.has(d.id));
+    $(".results").textContent="Run your code to see results."; showResults(d.id);
+}
+function route(){
+    flush();const [view,id,level]=location.hash.slice(1).split("/");
+    if(!view || view==="home"){landing();return}
+    if(view==="topics"){topicIndex();return}
+    if(view==="theory" && topicGroups.has(Number(id))){theoryView(Number(id),level);return}
+    if(view==="topic" && topicGroups.has(Number(id))){pathView(Number(id));return}
+    if(view==="path"){pathView();return}
+    if((view==="day" || view==="practice") && Number.isInteger(Number(id)) && days[Number(id)-1])lesson(days[Number(id)-1]);
+    else location.replace(dayLink((days.slice(0,100).find(d=>!complete(d.id))||days[99]).id));
+}
+
+const initialData = window.offlineStudio ? Promise.resolve(window.offlineStudio.data) : fetch("/api/studio").then(r=>r.json());
+initialData.then(data=>{days=data.days;progress=data.progress;theory=data.theory;
+    for(const d of days){
+        if(!d.topic) continue;
+        if(!topicGroups.has(d.topic)) topicGroups.set(d.topic,[]);
+        topicGroups.get(d.topic).push(d);
+    }
+    route();window.addEventListener("hashchange",route)}).catch(()=>{app.textContent="Could not load the practice studio. Reopen the browser launcher."});
+
+

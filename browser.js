@@ -1,0 +1,56 @@
+(() => {
+    const initial = {};
+    let lessons;
+    async function load(name) {
+        const response = await fetch(name);
+        if (!response.ok) throw Error("Could not load " + name);
+        return response.json();
+    }
+    async function curriculum() {
+        const [daily, topics, theory] = await Promise.all(["lessons.json", "topics.json", "theory.json"].map(load));
+        lessons = daily.concat(topics);
+        for (const lesson of lessons) {
+            const value = localStorage.getItem(prefix + lesson.id);
+            if (value) initial[lesson.id] = JSON.parse(value);
+            lesson.sample = lesson.cases[0];
+            lesson.caseCount = lesson.cases.length;
+        }
+        Object.assign(saved, JSON.parse(JSON.stringify(initial)));
+        return {days: lessons, progress: initial, theory};
+    }
+    const prefix = "python-fieldwork-v1-day-";
+    const saved = {};
+    const data = curriculum();
+    function save(day, code, completed=false) {
+        const record = {code, completed: saved[day]?.completed || completed};
+        localStorage.setItem(prefix + day, JSON.stringify(record));
+        saved[day] = record;
+    }
+    function runPython(payload) {
+        return new Promise((resolve,reject) => {
+            const worker = new Worker("./python-worker.js");
+            function finish(callback,value) { clearTimeout(timer); worker.terminate(); callback(value); }
+            let timer = setTimeout(()=>finish(reject,Error("Python could not start within 45 seconds.")),45000);
+            worker.onerror = e => finish(reject,Error(e.message || "The Python worker could not start."));
+            worker.onmessage = ({data}) => {
+                if (data.ready) {
+                    clearTimeout(timer);
+                    timer=setTimeout(()=>finish(reject,Error("The five-second run limit was reached. Check whether a loop can finish.")),5000);
+                    worker.postMessage(payload);
+                } else if (data.error) finish(reject,Error(data.error));
+                else finish(resolve,data.results);
+            };
+        });
+    }
+    async function post(action, day, code, sample) {
+        save(day,code);
+        if(action === "save") return {saved:true};
+        const lesson = lessons[day-1];
+        const cases = action === "run" ? [lesson.sample] : lesson.cases;
+        const results = await runPython({day, code, cases, python_sample: action === "run" ? sample : null});
+        const completed=action==="submit" && results.every(row=>row.passed);
+        if(completed) save(day,saved[day].code,true);
+        return {results,completed};
+    }
+    window.offlineStudio={data,save,post};
+})();
