@@ -62,6 +62,8 @@ async function execute(id,action){
 }
 const $ = selector => document.querySelector(selector);
 const custom = new Map();
+const accountLink = () => '<a href="./account.html">'+(window.offlineStudio?.account?"Account":"Sign in")+'</a>';
+const recentKey = () => "fieldwork-last-problem"+(window.offlineStudio?.account?"-"+window.offlineStudio.account.uid:"");
 function difficulty(id){
     if(days[id-1]?.difficulty) return days[id-1].difficulty;
     if ([30,55,70,79,80,90,100].includes(id)) return "Hard";
@@ -90,14 +92,14 @@ function toolbar(question){
         return '<a class="button" href="'+dayLink(target.id)+'" aria-label="'+(offset<0?"Previous":"Next")+' problem">'+(offset<0?"‹":"›")+'</a>';
     }).join("") : "";
     const list=question?.topic?"#topic/"+question.topic:"#path";
-    return '<div class="toolbar"><nav class="topnav"><a class="brand homeBrand" href="#home" aria-label="Python Fieldwork home">ƒ</a><a class="button" href="#topics">Topic index</a><a class="button" href="'+list+'">Problem List</a>'+navigation+'</nav><div class="actions">'+(question?'<button id="run">▷ &nbsp;Run</button> <button id="submit" class="submit">↑ &nbsp;Submit</button>':'')+'</div><span id="progressCount">'+(question?progressLabel(question):'<a href="#path">100-day path →</a>')+'</span></div>';
+    return '<div class="toolbar"><nav class="topnav"><a class="brand homeBrand" href="#home" aria-label="Python Fieldwork home">ƒ</a><a class="button" href="#topics">Topic index</a><a class="button" href="'+list+'">Problem List</a>'+navigation+accountLink()+'</nav><div class="actions">'+(question?'<button id="run">▷ &nbsp;Run</button> <button id="submit" class="submit">↑ &nbsp;Submit</button>':'')+'</div><span id="progressCount">'+(question?progressLabel(question):'<a href="#path">100-day path →</a>')+'</span></div>';
 }
 let lastProblem;
 function landing(){
     const path = days.slice(0,100);
     const solved = path.filter(d=>complete(d.id)).length;
     let recent = lastProblem;
-    try { recent ??= Number(localStorage.getItem("fieldwork-last-problem")); } catch {}
+    try { recent ??= Number(localStorage.getItem(recentKey())); } catch {}
     const draft = days.find(d=>progress[d.id]?.code && !complete(d.id));
     const next = (days[recent-1] && !complete(recent) && days[recent-1]) || draft || path.find(d=>!complete(d.id));
     const nextLabel = !next ? "Review the 100-day path" : next.topic ? "Resume topic practice" :
@@ -108,7 +110,7 @@ function landing(){
         [18,"Language models","Follow text from tokens to predictions and causal attention.","[ ]"]
     ];
     app.innerHTML = `<div class="fieldHome">
-      <header class="fieldHeader"><a href="#home" class="wordmark"><span aria-hidden="true" class="fieldLogo">ƒ</span>Python Fieldwork</a><nav aria-label="Curriculum"><a href="#path">100-day path</a><a href="#topics">Topic index</a></nav></header>
+      <header class="fieldHeader"><a href="#home" class="wordmark"><span aria-hidden="true" class="fieldLogo">ƒ</span>Python Fieldwork</a><nav aria-label="Curriculum"><a href="#path">100-day path</a><a href="#topics">Topic index</a>${accountLink()}</nav></header>
       <section class="fieldHero"><div class="heroCopy"><h1>Learn Python,<br><em>one day at a time.</em></h1>
       <p>Write your first line of Python, then build toward data science, machine learning and AI agents through daily practice.</p>
       <div class="heroActions"><a class="startLesson" href="${next?dayLink(next.id):'#path'}">${esc(nextLabel)}</a><a class="seePath" href="#path">Explore the path</a></div>
@@ -192,10 +194,17 @@ function pathView(topic){
 
 function lesson(d){
     lastProblem = d.id;
-    try { localStorage.setItem("fieldwork-last-problem",String(d.id)); } catch {}
+    try { localStorage.setItem(recentKey(),String(d.id)); } catch {}
     const sample=d.sample;
+    const account=window.offlineStudio?.account;
     const tabs=(items)=>'<div class="tabs">'+items.map(([id,text],i)=>'<button id="'+id+'" class="'+(i?'':'active')+'">'+text+'</button>').join('')+'</div>';
     app.innerHTML=toolbar(d)+'<div class="layout"><section class="box">'+tabs([['desc','▤ &nbsp;Description'],['hint','Hint'],['solution','Solution']])+'<div class="body"><h1>'+(d.number||d.id)+'. '+esc(d.title)+'</h1><div class="tags"><span class="pill '+difficulty(d.id).toLowerCase()+'">'+difficulty(d.id)+'</span><span class="pill">'+esc(d.track)+'</span><span class="ok" id="daystatus">'+(complete(d.id)?'✓ Solved':'')+'</span></div><div id="brief"></div></div></section><div class="right"><section class="box"><div class="bar"><b>&lt;/&gt;</b> &nbsp;Code</div><div class="lang">Python 3</div><div class="editing"><div aria-hidden="true" class="gutter"></div><textarea wrap="off" spellcheck="false" maxlength="32000" aria-label="Python code editor"></textarea></div><div class="saved" id="saved">Python 3</div></section><section class="box">'+tabs([['case','☑ &nbsp;Testcase'],['result','Test Result']])+'<div class="bottom"><div id="test"><strong>Case 1</strong><label>Function call<input id="args" class="field"></label><label>Expected output<input id="expected" class="field"></label></div><div class="results" role="status" hidden></div></div></section></div></div>';
+    if(account){
+        const status=document.createElement("span");
+        status.id="cloudStatus";
+        status.textContent=account.status;
+        $(".tags").append(status);
+    }
     if(d.topic) $(".tags").insertAdjacentHTML("beforeend",'<a class="theoryLink" href="#theory/'+d.topic+'">Read theory</a>');
     $("#test strong").textContent = d.caseCount === 1 ? "1 submission test" : "Run this example · Submit checks all "+d.caseCount+" cases";
     const brief=$("#brief");
@@ -233,6 +242,20 @@ function route(){
     else location.replace(dayLink((days.slice(0,100).find(d=>!complete(d.id))||days[99]).id));
 }
 
+window.addEventListener("fieldwork-sync",()=>{
+    if(!days) return;
+    const status=document.getElementById("cloudStatus");
+    if(status) status.textContent=window.offlineStudio.account?.status || "";
+    const [view,key]=location.hash.slice(1).split("/");
+    if(["day","practice"].includes(view)){
+        const editor=document.querySelector("textarea"), id=Number(key);
+        if(editor && document.activeElement!==editor && !pending.has(id) && progress[id]?.code!==undefined){
+            editor.value=progress[id].code;
+            document.querySelector(".gutter").textContent=editor.value.split("\n").map((_,i)=>i+1).join("\n");
+        }
+        if(complete(id)) document.querySelector("#daystatus").textContent="✓ Solved";
+    }else if(!view || view==="home") landing();
+});
 const initialData = window.offlineStudio ? Promise.resolve(window.offlineStudio.data) : fetch("/api/studio").then(r=>r.json());
 initialData.then(data=>{days=data.days;progress=data.progress;theory=data.theory;
     for(const d of days){
@@ -240,6 +263,6 @@ initialData.then(data=>{days=data.days;progress=data.progress;theory=data.theory
         if(!topicGroups.has(d.topic)) topicGroups.set(d.topic,[]);
         topicGroups.get(d.topic).push(d);
     }
-    route();window.addEventListener("hashchange",route)}).catch(()=>{app.textContent="Could not load the practice studio. Reopen the browser launcher."});
+    route();window.addEventListener("hashchange",route)}).catch(()=>{app.innerHTML='Could not load the studio. Check your connection and reload, or <a href="./account.html">open your account</a>.'});
 
 

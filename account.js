@@ -1,0 +1,58 @@
+const form=document.querySelector("#authForm");
+const el=id=>document.getElementById(id);
+let creating=false;
+const api=window.fieldworkAccount;
+function feedback(error){
+    const messages={
+        "auth/invalid-credential":"Check your email address and password.",
+        "auth/email-already-in-use":"This email already has an account. Sign in or reset your password.",
+        "auth/weak-password":"Choose a stronger password with at least six characters.",
+        "auth/too-many-requests":"Too many attempts. Try again later.",
+        "auth/network-request-failed":"Could not reach the account service. Check your connection."
+    };
+    el("notice").textContent=messages[error.code] || error.message;
+}
+function showUser(user){
+    form.hidden=true;
+    el("mode").hidden=el("reset").hidden=true;
+    el("logout").hidden=false;
+    el("heading").textContent="Your account";
+    el("intro").textContent=user.email;
+    el("back").textContent="Continue learning";
+}
+async function perform(fn){
+    for(const button of document.querySelectorAll("button")) button.disabled=true;
+    el("notice").textContent="";
+    try{await fn(await api.connect());}catch(e){feedback(e);}
+    finally{for(const button of document.querySelectorAll("button")) button.disabled=false;}
+}
+el("mode").onclick=()=>{
+    creating=!creating;
+    el("heading").textContent=el("primary").textContent=creating?"Create an account":"Sign in";
+    el("mode").textContent=creating?"Use an existing account":"Create an account";
+    form.elements.password.autocomplete=creating?"new-password":"current-password";
+};
+form.onsubmit=e=>{
+    e.preventDefault();
+    perform(async ({auth,authSdk})=>{
+        const action=creating?authSdk.createUserWithEmailAndPassword:authSdk.signInWithEmailAndPassword;
+        await action(auth,form.elements.email.value.trim(),form.elements.password.value);
+        localStorage.setItem(api.marker,"1");
+        location.replace("./#home");
+    });
+};
+el("reset").onclick=()=>{
+    if(!form.elements.email.reportValidity()) return;
+    perform(async ({auth,authSdk})=>{
+        await authSdk.sendPasswordResetEmail(auth,form.elements.email.value.trim());
+        el("notice").textContent="Check your inbox for a password reset link.";
+    });
+};
+el("logout").onclick=()=>perform(async ({auth,authSdk,db,store})=>{
+    if(!navigator.onLine) throw Error("Reconnect to sync pending changes before signing out.");
+    await store.waitForPendingWrites(db);
+    await authSdk.signOut(auth);
+    localStorage.removeItem(api.marker);
+    location.replace("./#home");
+});
+if(localStorage.getItem(api.marker)) perform(async ({auth})=>{if(auth.currentUser) showUser(auth.currentUser);});

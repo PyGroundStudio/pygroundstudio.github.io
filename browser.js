@@ -1,6 +1,6 @@
 (() => {
     const initial = {};
-    let lessons;
+    let lessons, account;
     async function load(name) {
         const response = await fetch(name);
         if (!response.ok) throw Error("Could not load " + name);
@@ -9,8 +9,9 @@
     async function curriculum() {
         const [daily, topics, theory] = await Promise.all(["lessons.json", "topics.json", "theory.json"].map(load));
         lessons = daily.concat(topics);
+        account = await fieldworkAccount.openProgress(initial);
         for (const lesson of lessons) {
-            const value = localStorage.getItem(prefix + lesson.id);
+            const value = !account && localStorage.getItem(prefix + lesson.id);
             if (value) initial[lesson.id] = JSON.parse(value);
             lesson.sample = lesson.cases[0];
             lesson.caseCount = lesson.cases.length;
@@ -23,7 +24,11 @@
     const data = curriculum();
     function save(day, code, completed=false) {
         const record = {code, completed: saved[day]?.completed || completed};
-        localStorage.setItem(prefix + day, JSON.stringify(record));
+        if (account) {
+            account.save(day,code,completed).catch(()=>{});
+        } else {
+            localStorage.setItem(prefix + day, JSON.stringify(record));
+        }
         saved[day] = record;
     }
     function runPython(payload) {
@@ -52,5 +57,8 @@
         if(completed) save(day,saved[day].code,true);
         return {results,completed};
     }
-    window.offlineStudio={data,save,post};
+    window.offlineStudio={data,save,post,get account(){return account;}};
+    window.addEventListener("storage", event=>{
+        if(event.key===fieldworkAccount.marker) location.reload();
+    });
 })();
