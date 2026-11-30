@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account | PyGround</title><link rel="stylesheet" href="./style.css"><script defer src="./firebase-config.js"></script><script defer src="./cloud.js"></script><script defer src="./account.js"></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account | PyGround</title><link rel="stylesheet" href="./style.css"><script defer src="./firebase-config.js"></script><script defer src="./cloud.js"></script><script defer src="./account.js?v=providers1"></script></head>
 <body><main class="fieldHome"><header class="fieldHeader"><a class="wordmark" href="./"><span class="fieldLogo" aria-hidden="true">P</span>PyGround</a></header>
 <section class="accountPanel"><h1 id="heading">Sign in</h1><p id="intro">Pick up your drafts and solved exercises on any device.</p>
 <form id="authForm"><label>Email address<input class="field" type="email" name="email" autocomplete="email" required></label><label>Password<input class="field" type="password" name="password" autocomplete="current-password" required></label><button class="startLesson" id="primary">Sign in</button></form>
+<div id="providers" class="accountActions"><button type="button" id="google">Continue with Google</button><button type="button" id="github">Continue with GitHub</button></div>
 <div class="accountActions"><button type="button" id="mode">Create an account</button><button type="button" id="reset">Reset password</button><button type="button" id="logout" hidden>Sign out</button></div>
 <p role="status" id="notice"></p><a id="back" class="seePath" href="./">Continue as a guest</a></section></main></body></html>

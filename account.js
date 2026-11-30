@@ -4,6 +4,9 @@ let creating=false;
 const api=window.fieldworkAccount;
 function feedback(error){
     const messages={
+        "auth/popup-blocked":"Allow pop-ups for PyGround, then try again.",
+        "auth/popup-closed-by-user":"Sign-in was canceled. You can try again.",
+        "auth/account-exists-with-different-credential":"This email already has an account. Use your original sign-in method to access your progress.",
         "auth/invalid-credential":"Check your email address and password.",
         "auth/email-already-in-use":"This email already has an account. Sign in or reset your password.",
         "auth/weak-password":"Choose a stronger password with at least six characters.",
@@ -14,6 +17,8 @@ function feedback(error){
 }
 function showUser(user){
     form.hidden=true;
+    el("providers").hidden=true;
+    el("google").hidden=el("github").hidden=true;
     el("mode").hidden=el("reset").hidden=true;
     el("logout").hidden=false;
     el("heading").textContent="Your account";
@@ -56,3 +61,13 @@ el("logout").onclick=()=>perform(async ({auth,authSdk,db,store})=>{
     location.replace("./#home");
 });
 if(localStorage.getItem(api.marker)) perform(async ({auth})=>{if(auth.currentUser) showUser(auth.currentUser);});
+
+for (const name of ["google", "github"]) {
+    el(name).onclick = () => perform(async ({auth, authSdk}) => {
+        const provider = name === "google" ? new authSdk.GoogleAuthProvider() : new authSdk.GithubAuthProvider();
+        await authSdk.signInWithPopup(auth, provider);
+        localStorage.setItem(api.marker, "1");
+        location.replace("./#home");
+    });
+}
+api.connect().catch(() => {});
