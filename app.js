@@ -92,7 +92,7 @@ function toolbar(question){
         return '<a class="button" href="'+dayLink(target.id)+'" aria-label="'+(offset<0?"Previous":"Next")+' problem">'+(offset<0?"‹":"›")+'</a>';
     }).join("") : "";
     const list=question?.topic?"#topic/"+question.topic:"#path";
-    return '<div class="toolbar"><nav class="topnav"><a class="brand homeBrand" href="#home" aria-label="Python Fieldwork home">ƒ</a><a class="button" href="#topics">Topic index</a><a class="button" href="'+list+'">Problem List</a>'+navigation+accountLink()+'</nav><div class="actions">'+(question?'<button id="run">▷ &nbsp;Run</button> <button id="submit" class="submit">↑ &nbsp;Submit</button>':'')+'</div><span id="progressCount">'+(question?progressLabel(question):'<a href="#path">100-day path →</a>')+'</span></div>';
+    return '<div class="toolbar"><nav class="topnav"><a class="brand homeBrand" href="#home" aria-label="PyGround home">P</a><a class="button" href="#topics">Topic index</a><a class="button" href="'+list+'">Problem List</a>'+navigation+accountLink()+'</nav><div class="actions">'+(question?'<button id="run">▷ &nbsp;Run</button> <button id="submit" class="submit">↑ &nbsp;Submit</button>':'')+'</div><span id="progressCount">'+(question?progressLabel(question):'<a href="#path">100-day path →</a>')+'</span></div>';
 }
 let lastProblem;
 function landing(){
@@ -110,7 +110,7 @@ function landing(){
         [18,"Language models","Follow text from tokens to predictions and causal attention.","[ ]"]
     ];
     app.innerHTML = `<div class="fieldHome">
-      <header class="fieldHeader"><a href="#home" class="wordmark"><span aria-hidden="true" class="fieldLogo">ƒ</span>Python Fieldwork</a><nav aria-label="Curriculum"><a href="#path">100-day path</a><a href="#topics">Topic index</a>${accountLink()}</nav></header>
+      <header class="fieldHeader"><a href="#home" class="wordmark"><span aria-hidden="true" class="fieldLogo">P</span>PyGround</a><nav aria-label="Curriculum"><a href="#path">100-day path</a><a href="#topics">Topic index</a>${accountLink()}</nav></header>
       <section class="fieldHero"><div class="heroCopy"><h1>Learn Python,<br><em>one day at a time.</em></h1>
       <p>Write your first line of Python, then build toward data science, machine learning and AI agents through daily practice.</p>
       <div class="heroActions"><a class="startLesson" href="${next?dayLink(next.id):'#path'}">${esc(nextLabel)}</a><a class="seePath" href="#path">Explore the path</a></div>
