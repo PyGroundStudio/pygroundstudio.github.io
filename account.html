@@ -1,8 +1,18 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account | PyGround</title><link rel="stylesheet" href="./style.css"><script defer src="./firebase-config.js"></script><script defer src="./cloud.js"></script><script defer src="./account.js?v=link-github-1"></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account | PyGround</title><link rel="stylesheet" href="./style.css"><script defer src="./firebase-config.js"></script><script defer src="./cloud.js"></script><script defer src="./account.js?v=link-github-1"></script><style>
+#providers button { width: 48px; height: 48px; padding: 0; display: inline-grid; place-items: center; border: 1px solid #b9c2cf; border-radius: 50%; background: white; }
+#providers button:hover { border-color: #455677; background: #f4f7fb; }
+#providers button:focus-visible { outline: 3px solid #365eb7; outline-offset: 3px; }
+#providers[hidden], #providers button[hidden] { display: none; }
+</style></head>
 <body><main class="fieldHome"><header class="fieldHeader"><a class="wordmark" href="./"><span class="fieldLogo" aria-hidden="true">P</span>PyGround</a></header>
 <section class="accountPanel"><h1 id="heading">Sign in</h1><p id="intro">Pick up your drafts and solved exercises on any device.</p>
 <form id="authForm"><label>Email address<input class="field" type="email" name="email" autocomplete="email" required></label><label>Password<input class="field" type="password" name="password" autocomplete="current-password" required></label><button class="startLesson" id="primary">Sign in</button></form>
-<div id="providers" class="accountActions"><button type="button" id="google">Continue with Google</button><button type="button" id="github">Continue with GitHub</button></div>
+<div id="providers" class="accountActions"><button type="button" id="google" aria-label="Continue with Google" title="Continue with Google"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 48 48">
+    <path fill="#4285F4" d="M43.61 24.46c0-1.36-.12-2.66-.35-3.92H24v7.42h11a9.46 9.46 0 0 1-4.08 6.2v5.16h6.61c3.86-3.56 6.08-8.81 6.08-14.86Z"/>
+    <path fill="#34A853" d="M24 44c5.5 0 10.1-1.83 13.53-4.68l-6.61-5.16c-1.83 1.23-4.15 1.97-6.92 1.97-5.32 0-9.84-3.6-11.46-8.45H5.73v5.3A20 20 0 0 0 24 44Z"/>
+    <path fill="#FBBC05" d="M12.54 27.68a12.15 12.15 0 0 1 0-7.36v-5.3H5.73a20 20 0 0 0 0 17.96Z"/>
+    <path fill="#EA4335" d="M24 11.87c3 0 5.68 1.03 7.8 3.06l5.84-5.84C34.1 5.8 29.5 4 24 4a20 20 0 0 0-18.27 11.02l6.81 5.3C14.16 15.47 18.68 11.87 24 11.87Z"/>
+</svg></button><button type="button" id="github" aria-label="Continue with GitHub" title="Continue with GitHub"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 16 16"><path fill="#181717" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.4 7.4 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></button></div>
 <div class="accountActions"><button type="button" id="mode">Create an account</button><button type="button" id="reset">Reset password</button><button type="button" id="linkGithub" hidden>Link GitHub account</button><button type="button" id="logout" hidden>Sign out</button></div>
 <p role="status" id="notice"></p><a id="back" class="seePath" href="./">Continue as a guest</a></section></main></body></html>
