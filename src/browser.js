@@ -2,7 +2,7 @@
     const initial = {};
     let lessons, account;
     async function load(name) {
-        const response = await fetch(name);
+        const response = await fetch("./curriculum/" + name);
         if (!response.ok) throw Error("Could not load " + name);
         return response.json();
     }
@@ -33,7 +33,7 @@
     }
     function runPython(payload) {
         return new Promise((resolve,reject) => {
-            const worker = new Worker("./python-worker.js");
+            const worker = new Worker("./src/workers/python-worker.js");
             function finish(callback,value) { clearTimeout(timer); worker.terminate(); callback(value); }
             let timer = setTimeout(()=>finish(reject,Error("Python could not start within 45 seconds.")),45000);
             worker.onerror = e => finish(reject,Error(e.message || "The Python worker could not start."));
