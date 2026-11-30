@@ -6,7 +6,7 @@ function feedback(error){
     const messages={
         "auth/popup-blocked":"Allow pop-ups for PyGround, then try again.",
         "auth/popup-closed-by-user":"Sign-in was canceled. You can try again.",
-        "auth/account-exists-with-different-credential":"This email already has an account. Use your original sign-in method to access your progress.",
+        "auth/account-exists-with-different-credential":"This email already has an account. Sign in with your original method. To add GitHub, open Account and choose Link GitHub account.",
         "auth/invalid-credential":"Check your email address and password.",
         "auth/email-already-in-use":"This email already has an account. Sign in or reset your password.",
         "auth/weak-password":"Choose a stronger password with at least six characters.",
@@ -21,6 +21,7 @@ function showUser(user){
     el("google").hidden=el("github").hidden=true;
     el("mode").hidden=el("reset").hidden=true;
     el("logout").hidden=false;
+    el("linkGithub").hidden=user.providerData.some(provider => provider.providerId === "github.com");
     el("heading").textContent="Your account";
     el("intro").textContent=user.email;
     el("back").textContent="Continue learning";
@@ -53,6 +54,13 @@ el("reset").onclick=()=>{
         el("notice").textContent="Check your inbox for a password reset link.";
     });
 };
+el("linkGithub").onclick = () => perform(async ({auth, authSdk}) => {
+    const user = auth.currentUser;
+    if (!user) throw Error("Sign in to your existing PyGround account first.");
+    await authSdk.linkWithPopup(user, new authSdk.GithubAuthProvider());
+    el("linkGithub").hidden = true;
+    el("notice").textContent = "GitHub is linked. You can now use it to sign in to this account.";
+});
 el("logout").onclick=()=>perform(async ({auth,authSdk,db,store})=>{
     if(!navigator.onLine) throw Error("Reconnect to sync pending changes before signing out.");
     await store.waitForPendingWrites(db);
