@@ -110,7 +110,8 @@ function showResults(id){
     if(!box || !data) return;
     if(data.message){box.textContent=data.message;return}
     const count=data.results.filter(r=>r.passed).length;
-    box.innerHTML='<p class="'+(count===data.results.length?'ok':'fail')+'">'+(data.completed?'Accepted · ':data.sample?'Run · ':'Submission · ')+count+' / '+data.results.length+' passed</p>'+data.results.map((r,i)=>'<details '+(!r.passed?'open':'')+'><summary>Case '+(i+1)+' · '+(r.passed?'Passed':'Try again')+'</summary><pre class="case">'+esc('Input: '+r.call+'\nExpected: '+r.expected_text+'\n'+(r.error || 'Actual: '+r.actual)+(r.output?'\nConsole: '+r.output:''))+'</pre></details>').join('')+(data.completed ? continuation(id) : "");
+    const firstFailure = data.results.find(r=>!r.passed);
+    box.innerHTML='<p class="'+(count===data.results.length?'ok':'fail')+'">'+(data.completed?'Accepted · ':data.sample?'Run · ':'Submission · ')+count+' / '+data.results.length+' passed</p>'+(firstFailure?'<aside class="prior"><strong>What to try next</strong><p>'+esc(failureAdvice(firstFailure))+'</p></aside>':'')+data.results.map((r,i)=>'<details '+(!r.passed?'open':'')+'><summary>Case '+(i+1)+' · '+(r.passed?'Passed':'Try again')+'</summary><pre class="case">'+esc('Input: '+r.call+'\nExpected: '+r.expected_text+'\n'+(r.error || 'Actual: '+r.actual)+(r.output?'\nConsole: '+r.output:''))+'</pre></details>').join('')+(data.completed ? continuation(id) : "");
 }
 async function execute(id,action){
     if(busy.has(id))return;
@@ -121,6 +122,7 @@ async function execute(id,action){
     try{
         await flush();
         const result=await post(action,id,code);
+        if(action === "submit") scheduleReview(id, result.completed);
         if(result.completed){progress[id] ||= {}; progress[id].completed=true; recordPracticeDay(); if(location.hash===dayLink(id))document.querySelector("#daystatus").textContent="✓ Solved"; const counter=document.querySelector('#progressCount'); if(counter && location.hash===dayLink(id))counter.textContent=progressLabel(days[id-1])}
         outcomes.set(id,{...result,sample:action==="run"});
     }catch(e){outcomes.set(id,{message:e.message})}
@@ -180,10 +182,10 @@ function landing(){
         [18,"Language models","Follow text from tokens to predictions and causal attention.","[ ]"]
     ];
     app.innerHTML = `<div class="fieldHome">
-      <header class="fieldHeader"><a href="#home" class="wordmark"><span aria-hidden="true" class="fieldLogo">P</span>PyGround</a><nav aria-label="Curriculum"><a href="#path">100-day path</a><a href="#topics">Topic index</a>${accountLink()}</nav></header>
+      <header class="fieldHeader"><a href="#home" class="wordmark"><span aria-hidden="true" class="fieldLogo">P</span>PyGround</a><nav aria-label="Curriculum"><a href="#path">100-day path</a><a href="#topics">Topic index</a><a href="#reviews">Reviews</a><a href="#project">Movie project</a>${accountLink()}</nav></header>
       <section class="fieldHero"><div class="heroCopy"><h1>Learn Python,<br><em>one day at a time.</em></h1>
       <p>Write your first line of Python, then build toward data science, machine learning and AI agents through daily practice.</p>
-      <div class="heroActions"><a class="startLesson" href="${next?dayLink(next.id):'#path'}">${esc(nextLabel)}</a><a class="seePath" href="#path">Explore the path</a></div>
+      <div class="heroActions"><a class="startLesson" href="${next?dayLink(next.id):'#path'}">${next && (recent || draft || solved) ? "Continue learning" : esc(nextLabel)}</a><a class="seePath" href="#path">Explore the path</a></div>
       ${activityPanel()}<div class="dayProgress"><progress aria-label="Completed days" value="${solved}" max="100"></progress><span>${solved} of 100 days complete</span></div></div>
       <div class="notebookField"><div class="lessonSheet"><div class="binding" aria-hidden="true"></div><div class="sheetMeta">DAY 01 <span>PYTHON</span></div><h2>Hello, Python</h2>
       <code><b>print</b>(<i>"Hello, Python!"</i>)</code><div class="sheetOutput"><small>Output</small><samp>Hello, Python!</samp></div></div></div></section>
@@ -304,8 +306,10 @@ function lesson(d){
 function route(){
     flush();const [view,id,level]=location.hash.slice(1).split("/");
     if(!view || view==="home"){landing();return}
+    if(view==="reviews"){reviewsView();return}
+    if(view==="project"){projectView(Number(id)||0);return}
     if(view==="topics"){topicIndex();return}
-    if(view==="theory" && topicGroups.has(Number(id))){theoryView(Number(id),level);return}
+    if(view==="theory" && topicGroups.has(Number(id))){theoryView(Number(id),level);addTheoryExperiment(Number(id),level);return}
     if(view==="topic" && topicGroups.has(Number(id))){pathView(Number(id));return}
     if(view==="path"){pathView();return}
     if((view==="day" || view==="practice") && Number.isInteger(Number(id)) && days[Number(id)-1])lesson(days[Number(id)-1]);
