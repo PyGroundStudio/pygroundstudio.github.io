@@ -249,7 +249,9 @@ function landing(){
         [18,"Language models","Follow text from tokens to predictions and causal attention.","[ ]"]
     ];
     app.innerHTML = `<div class="fieldHome">
-      <header class="fieldHeader"><a href="#home" class="wordmark"><span aria-hidden="true" class="fieldLogo">P</span>PyGround</a><nav aria-label="Curriculum"><a href="#path">100-day path</a><a href="#topics">Topic index</a><a href="#assessment">Assessments</a><a href="#reviews">Reviews</a><a href="#labs">Math &amp; AI labs</a><a href="#projects">Local projects</a>${window.offlineStudio.account?'':'<a href="#backup">Backup</a>'}${accountLink()}</nav></header>
+      <header class="fieldHeader"><a href="#home" class="wordmark"><span aria-hidden="true" class="fieldLogo">P</span>PyGround</a>
+      <button class="curriculumToggle" aria-controls="curriculumNav" aria-expanded="false">Menu</button>
+      <nav id="curriculumNav" aria-label="Curriculum"><a href="#path">100-day path</a><a href="#topics">Topic index</a><a href="#assessment">Assessments</a><a href="#reviews">Reviews</a><a href="#labs">Math &amp; AI labs</a><a href="#projects">Local projects</a>${accountLink()}</nav></header>
       <section class="fieldHero"><div class="heroCopy"><h1>Learn Python,<br><em>one day at a time.</em></h1>
       <p>Write your first line of Python, then build toward data science, machine learning and AI agents through daily practice.</p>
       <div class="heroActions"><a class="startLesson" href="${next?dayLink(next.id):'#path'}">${next && (recent || draft || solved) ? "Continue learning" : esc(nextLabel)}</a><a class="seePath" href="#path">Explore the path</a></div>
@@ -258,6 +260,16 @@ function landing(){
       <code><b>print</b>(<i>"Hello, Python!"</i>)</code><div class="sheetOutput"><small>Output</small><samp>Hello, Python!</samp></div></div></div></section>
       <section class="fieldGuides"><p class="studyLinks"><a href="#project">Movie project</a><a href="#labs">Math &amp; AI labs</a><a href="#labs/model">Local AI tutor</a></p><div class="guideHeading"><div><h2>Explore the topic guides</h2><p>Study the theory, then practice questions at three difficulty levels.</p></div><a href="#topics">All ${topicGroups.size} topics</a></div>
       <div class="guideShelf">${guides.map(([id,name,desc,mark])=>`<a class="guideTile" href="#theory/${id}"><span class="guideMark" aria-hidden="true">${mark}</span><h3>${name}</h3><p>${desc}</p></a>`).join("")}</div></section></div>`;
+    const menu = document.querySelector(".curriculumToggle");
+    menu.addEventListener("click", () => {
+        menu.setAttribute("aria-expanded", String(menu.getAttribute("aria-expanded") !== "true"));
+    });
+    menu.closest("header").addEventListener("keydown", event => {
+        if (event.key === "Escape" && menu.offsetWidth && menu.getAttribute("aria-expanded") === "true") {
+            menu.setAttribute("aria-expanded", "false");
+            menu.focus();
+        }
+    });
     window.scrollTo(0,0);
 }
 function topicIndex(){
