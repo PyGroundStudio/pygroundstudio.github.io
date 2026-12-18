@@ -524,7 +524,7 @@ function pathView(topic,archive=false){
     }
     if(topic&&!archive){
         const count=bank.filter(q=>!q.workshop).length;
-        $('.filters').insertAdjacentHTML('beforebegin','<p>Start with the '+count+' core challenges. Then combine skills in the workshops. '+
+        $('.filters').insertAdjacentHTML('beforebegin','<p>Start with the '+count+' core challenges. Then combine skills in the workshops.</p><p class="studyLinks">'+
             '<a class="button" href="#topic/'+topic+'/core">Study the core path</a> <a class="button" href="#practice/'+(8640+topic)+'">Try the new challenge</a></p>');
         $('.filters').insertAdjacentHTML('beforeend','<select id="kind" aria-label="Practice format"><option value="all">All formats</option><option value="core">Core challenges</option><option value="original">New challenge</option><option value="drill">Workshops</option></select>');
         const kind=$('#kind');
