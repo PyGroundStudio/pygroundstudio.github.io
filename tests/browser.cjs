@@ -27,6 +27,10 @@ const path = require('node:path');
         const startupBegan = Date.now();
         await page.goto(base + '#home');
         await page.locator('h1').first().waitFor();
+        const nav = page.locator('#curriculumNav a:visible');
+        assert.equal(await nav.count(),7);
+        assert.equal(await page.locator('#curriculumNav a[href="#backup"]').count(),0);
+        assert.equal(await nav.evaluateAll(links=>new Set(links.map(a=>a.getBoundingClientRect().top)).size),1);
         assert.equal(await page.evaluate(()=>window.pygroundRunner.isReady),false);
         await page.goto(base+'#day/1');
         await page.waitForFunction(() => window.pygroundRunner?.isReady === true);
@@ -136,10 +140,10 @@ const path = require('node:path');
         await page.getByRole('heading',{name:'Build on your computer'}).waitFor();
         assert.equal(await page.getByRole('button',{name:'Download project.py',exact:true}).count(),15);
         await page.goto(base+'#backup');
-        await page.getByRole('button',{name:'Download backup'}).waitFor();
+        await page.getByRole('button',{name:'Download guest backup'}).waitFor();
         const file = await Promise.all([
             page.waitForEvent('download'),
-            page.getByRole('button',{name:'Download backup'}).click()
+            page.getByRole('button',{name:'Download guest backup'}).click()
         ]).then(([download])=>download.path());
         const backup=JSON.parse(fs.readFileSync(file,'utf8'));
         assert.equal(JSON.parse(backup.entries['pyground-practical-v1-guest-day7']).passed,true);

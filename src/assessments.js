@@ -182,7 +182,7 @@ function examIndex(){
         '<p>Finish each week with a review session. Answer three questions and pass the practical before continuing. Revisit any week without resetting your daily work.</p>'+
         '<h2>'+(passed===15 && solved===100?'Course mastered':'Course progress')+'</h2><p>'+solved+' / 100 daily problems · '+passed+' / 15 assessments</p>'+
         '<progress aria-label="Course progress" max="115" value="'+(solved+passed)+'"></progress>'+
-        '<p>Mastery requires all daily problems, all 14 reviews and the final exam, including four library assessments. '+(window.offlineStudio.account?'Drafts and passes sync to your PyGround account.':'Guest work stays in this browser. Use Backup before clearing your data.')+' This is a self-study record.</p>'+
+        '<p>Mastery requires all daily problems, all 14 reviews and the final exam, including four library assessments. '+(window.offlineStudio.account?'Drafts and passes sync to your PyGround account.':'Guest work stays in this browser. Sign in and open Account > Backups before clearing your data.')+' This is a self-study record.</p>'+
         skillReport()+'<h2>Weekly reviews and final</h2>'+list(exams)+'<h2>Applied topic challenges</h2>'+list(practicals.filter(q=>q.id.startsWith('topic')))+'</div></section>';
 }
 function practicalProgram(q,code,sample=false){

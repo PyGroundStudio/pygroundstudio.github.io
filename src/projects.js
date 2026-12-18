@@ -63,9 +63,43 @@ function backupPlan(data,existing){
     }
     return writes;
 }
+// Export in the portable format so restoring never writes to Firestore.
+function accountSnapshot(){
+    const entries={};
+    for(const [key,row] of Object.entries(progress)){
+        const id=Number(key);
+        const exam=id>9000 && id<=9100?'day'+(id-9000):
+            id>9200 && id<=9222?'topic'+(id-9200):null;
+        if(exam){
+            entries['pyground-practical-v1-guest-'+exam]=JSON.stringify({code:row.code,passed:!!row.completed});
+        }else if(days[id-1]){
+            entries['pyground-v1-day-'+id]=JSON.stringify({code:row.code,completed:!!row.completed});
+        }
+    }
+    const snapshot={format:'PyGround guest v1',entries};
+    backupPlan(snapshot,{});
+    return snapshot;
+}
 function backupView(){
-    if(window.offlineStudio.account){location.hash='#home';return}
-    app.innerHTML=toolbar()+'<section class="library box reader"><div class="body"><h1>Guest backup</h1><p>Save drafts, completions, reviews, practice dates and lab work to a private file. Your code may contain personal information. Import files you created yourself. Existing drafts win conflicts, and earned completions are kept.</p><button id="exportGuest">Download backup</button><h2>Restore on this device</h2><label for="restoreGuest">Choose a PyGround backup file</label> <input type="file" id="restoreGuest" accept=".json"><p role="status" id="backupStatus"></p></div></section>';
+    const account=window.offlineStudio.account;
+    app.innerHTML=toolbar()+'<section class="library box reader"><div class="body"><h1>Backups</h1>'+(account?
+        '<h2>Account progress</h2><p>Download synced exercise drafts, completions and assessment results. Restore this file as guest work on any device.</p><button id="exportAccount">Download account backup</button><p role="status" id="accountBackupStatus"></p>':'')+
+        '<h2>Guest work on this device</h2><p>Restoring a file leaves your account unchanged.</p><p>Save drafts, completions, reviews, practice dates and lab work to a private file. Your code may contain personal information. Import files you created yourself. Existing drafts win conflicts, and earned completions are kept.</p><button id="exportGuest">Download guest backup</button><h2>Restore to guest work</h2><label for="restoreGuest">Choose a PyGround backup file</label> <input type="file" id="restoreGuest" accept=".json"><p role="status" id="backupStatus"></p></div></section>';
+    if(account)$('#exportAccount').onclick=()=>{
+        const status=$('#accountBackupStatus');
+        if(!account.serverReady){
+            status.textContent='Waiting for account sync. Check your connection and try again.';
+            return;
+        }
+        try{
+            const snapshot=accountSnapshot();
+            if(!Object.keys(snapshot.entries).length){status.textContent='No synced exercises to download yet.';return}
+            const body=JSON.stringify(snapshot);
+            if(new Blob([body]).size>25000000){status.textContent='This backup exceeds the 25 MB restore limit.';return}
+            downloadFile('PyGround-progress.json',body,'application/json');
+            status.textContent='Keep your downloaded code private.';
+        }catch{status.textContent='Could not prepare a restorable backup.'}
+    };
     $('#restoreGuest').style.maxWidth='100%';
     $('#exportGuest').onclick=async()=>{await flush();downloadFile('PyGround-guest.json',JSON.stringify(guestSnapshot()),'application/json')};
     $('#restoreGuest').onchange=async e=>{
