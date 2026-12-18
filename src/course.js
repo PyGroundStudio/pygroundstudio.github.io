@@ -367,15 +367,16 @@ function lessonReading(d) {
     const lab=workshopDay(d.id), guide=theory[lab.topic], section=guide.sections[lab.section-1];
     const prose=s=>esc(s).replace(/\^([^\^]+)\^/g,'<code>$1</code>');
 
-    return prepareReading(d.id)+checkpoint(d.id)+(d.id>=61?'<p class="pill">Stretch track · '+esc(days[d.id-1].track)+'</p>':'')+
+    return prepareReading(d.id)+runway(d.id)+checkpoint(d.id)+(d.id>=61?'<p class="pill">Stretch track · '+esc(days[d.id-1].track)+'</p>':'')+
 
         '<button type="button" data-demo>Run worked example</button><pre role="status" data-demo-result hidden></pre>'+
-        '<h3>Learn the concept</h3><p>'+esc(d.lesson)+'</p><p>'+esc(lab.note)+'</p>'+
+        foundationReading(d.id)+'<h3>Learn the concept</h3><p>'+esc(d.lesson)+'</p><p>'+esc(lab.note)+'</p>'+
         '<details><summary>Optional further reading · '+esc(section.heading)+'</summary><p>'+prose(guide.intro)+'</p>'+
         section.paras.map(s=>'<p>'+prose(s)+'</p>').join('')+'</details>'+
         '<h3>Worked example</h3><p>'+esc(lab.goal)+'</p><pre>n = '+(d.id<=2?"'3'":"3")+'\nprint('+esc(lab.expr)+')\n# Output: '+esc(lab.example)+'</pre>'+
         '<p>Replace 3 with 7. Before running it, decide which part of the expression changes and which values stay fixed. Check your prediction in the lab. If the output surprises you, print one intermediate value at a time to find the first difference.</p>'+
         (mathLabs.some(row=>row[0]===d.id)?'<p><a class="button" href="#labs/'+d.id+'">Explore the interactive math lab →</a></p>':'')+
+        ([45,55,83].includes(d.id)?'<p><a class="button" href="#labs/'+({45:'ledger',55:'forecast',83:'tickets'})[d.id]+'">Guided project · '+({45:'Reconcile sales',55:'Forecast deliveries',83:'Route support tickets'})[d.id]+'</a></p>':'')+
         (d.id>=41?'<p><a href="#labs/'+(d.id<51?'wine':d.id<61?'iris':d.id<71?'digits':d.id<86?'search':'model')+'">Try the applied project →</a></p>':'')+
         '<div class="studyLinks"><a href="#lab/'+d.id+'">Open daily lab →</a><a href="#theory/'+lab.topic+'">Theory</a><a href="#video/'+lab.topic+'">Video lessons</a></div>'+
         (extras[d.id]?'<p class="prior"><a href="#lab/'+d.id+'/extra">'+esc(extras[d.id][0])+' →</a></p>':'')+
@@ -414,6 +415,15 @@ function lessonInfo(d,tab,brief){
         return;
     }
     const source=days[d.id-1];
+    if(source.workshop){
+        brief.innerHTML='<h3>Your challenge</h3><p>'+esc(source.context)+'</p><ol>'+
+            source.actions.map(a=>'<li>'+esc(a[0].toUpperCase()+a.slice(1))+'.</li>').join('')+
+            '</ol><p>Print the final result. PyGround supplies <code>data</code> for every case.</p>'+
+            '<h3>Worked example</h3><pre>'+esc(sample.call)+'</pre>'+
+            (source.actions.length>1?'<details><summary>Check the intermediate result</summary><p>'+esc(source.lesson)+'</p></details>':'')+
+            '<p>Expected output</p><pre>'+esc(sample.expected_text)+'</pre><p>'+examLink(examFor('topic'+d.topic))+'</p>';
+        return;
+    }
     if(d.topic && source.trace){
         const [input,rule,output]=d.task.split('\n');
         brief.innerHTML='<h3>Input</h3><p>'+esc(input)+'</p><h3>How to score each row</h3><p>'+esc(rule)+

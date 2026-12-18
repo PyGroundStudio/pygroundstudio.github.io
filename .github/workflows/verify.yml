@@ -17,15 +17,48 @@ jobs:
       - run: python tests/curriculum.py
       - run: python tests/editorial.py
       - run: python tests/course.py
+      - run: python tests/foundations.py
+      - run: python tests/boundaries.py
       - run: node --test tests/runner.cjs
       - run: node --test tests/autocomplete.cjs tests/editor.cjs
       - run: node --check src/learning.js && node --check src/app.js && node --check src/python-runner.js
       - run: npm install --no-save playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/browser.cjs
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python tests/programs.py
+  mutations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify active exercises against incorrect solutions
+        run: |
+          python tools/applied.py "$RUNNER_TEMP"
+          python tests/mutations.py "$RUNNER_TEMP" "$RUNNER_TEMP/mutations.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grading-evidence
+          path: ${{ runner.temp }}/mutations.json
   deploy:
     if: github.repository == 'PyGroundStudio/pygroundstudio.github.io' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: verify
+    needs: [verify, scripts, mutations]
     runs-on: ubuntu-24.04
     permissions:
       pages: write

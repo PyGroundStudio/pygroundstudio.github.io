@@ -309,9 +309,11 @@ function loadCases(day,size=20000){
         return value===null?'None':JSON.stringify(value);
     }
     const opening=new Map();
-    async function openTopic(topic){
-        if(!opening.has(topic))opening.set(topic,(async()=>{
-            const entries=lessons.filter(q=>q.topic===topic&&q.id>4500);
+    async function openTopic(topic,scope='all'){
+        if(scope==='all')return Promise.all(['current','archive'].map(part=>openTopic(topic,part)));
+        const cache=topic+':'+scope;
+        if(!opening.has(cache))opening.set(cache,(async()=>{
+            const entries=lessons.filter(q=>q.topic===topic&&q.file&&(scope==="archive"?q.retired:q.workshop));
             const [pack]=await Promise.all([entries.length?load(entries[0].file):null,openLegacy(topic)]);
             if(!pack)return;
             if(pack.questions.length!==entries.length||pack.inputs.length!==50)throw Error('Missing questions');
@@ -322,8 +324,8 @@ function loadCases(day,size=20000){
                 const sample={...cases[example],call:'solve('+pythonValue(pack.inputs[example])+')',expected_text:pythonValue(outputs[example])};
                 Object.assign(target,row,{cases,sample,caseCount:cases.length});
             });
-        })().catch(err=>{opening.delete(topic);throw err}));
-        return opening.get(topic);
+        })().catch(err=>{opening.delete(cache);throw err}));
+        return opening.get(cache);
     }
     async function openLegacy(topic){
         if(!files || !files[topic])return;
@@ -349,23 +351,33 @@ function loadCases(day,size=20000){
         const [daily, bank] = await Promise.all(["lessons.json", manifest || "topics.json"].map(load));
         if(bank.rows){
             bank.list=bank.rows.map(([id,topic,title,difficulty,number,canonical])=>({id,topic,title,difficulty,number,canonical,track:bank.tracks[topic]}));
+            bank.workshops=bank.paths.map(([topic,title,difficulty],i)=>({id:10001+i,topic,title,difficulty,file:bank.workshopFiles[topic]}));
             bank.applied=bank.current.map(([topic,title,difficulty,number],i)=>({id:4501+i,topic,title,difficulty,number,file:bank.packs[topic]}));
         }
         files=bank.topics;
         lessons = files ? daily.concat(bank.list) : daily.concat(bank, window.expandTopicQuestions(bank));
         if(lessons.length===4500){
-            const more=bank.applied||await load('applied.json');
+            const [more, workshops]=await Promise.all([
+                bank.applied||load('applied.json'),bank.workshops||load('workshops.json')
+            ]);
             const tracks=new Map(lessons.map(q=>[q.topic,q.track]));
-            for(const q of more){
+            const originals=window.originalTasks?.()||[];
+            for(const q of more.concat(originals)){
                 if(q.id!==lessons.length+1)throw Error('Unexpected question order');
-                lessons.push({...q,canonical:q.id,track:tracks.get(q.topic)});
+                lessons.push({...q,canonical:q.id,track:tracks.get(q.topic),
+                    drill:!q.authored,retired:!q.authored});
+            }
+            if(workshops.length!==4028)throw Error('Missing workshops');
+            for(const [i,q] of workshops.entries()){
+                if(q.id!==10001+i)throw Error('Unexpected workshop order');
+                lessons[q.id-1]={...q,canonical:q.id,track:tracks.get(q.topic),workshop:true};
             }
         }
         account = await pygroundAccount.openProgress(initial);
         if(!account){
             for(let i=0;i<localStorage.length;i++){
                 const key=localStorage.key(i);
-                const match=/^(pyground|python-fieldwork)-v1-day-([1-9]\d{0,3})$/.exec(key);
+                const match=/^(pyground|python-fieldwork)-v1-day-([1-9]\d{0,4})$/.exec(key);
                 if(!match || !lessons[Number(match[2])-1])continue;
                 if(match[1]!=='pyground' && initial[match[2]])continue;
                 try{
@@ -375,6 +387,7 @@ function loadCases(day,size=20000){
             }
         }
         for (const lesson of lessons) {
+            if(!lesson)continue;
             if (lesson.id<=4500 && (!files || !lesson.topic)) prepare(lesson);
             if(largeSuites[lesson.id])lesson.caseCount+=loadCases(lesson.id,4).length;
         }

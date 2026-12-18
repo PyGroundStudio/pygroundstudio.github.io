@@ -791,3 +791,5 @@ def materialize(folder):
     print('Applied bank:',len(index),'contracts,',len(fingerprints),'distinct output sequences')
 if __name__=='__main__':
     materialize(Path(sys.argv[1]))
+    from paths import compile_bank
+    compile_bank(Path(sys.argv[1]))

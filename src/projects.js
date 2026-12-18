@@ -8,10 +8,11 @@ function guestSnapshot(){
     const entries={};
     for(let i=0;i<localStorage.length;i++){
         const key=localStorage.key(i);
-        if(!/^(?:pyground-dataset-guest-(?:digits|wine|iris|search)|pyground-practical-v1-guest-(?:day|topic)\d+|pyground-practice-date-\d+|pyground-reviews-guest|pyground-lab-guest-\d+-(?:predict|debug|program|blank|extra)|pyground-experiment-guest-#(?:theory|project)\/[\w/-]+|pyground-last-problem)$/.test(key))continue;
+        if(!/^(?:pyground-workshop-v1-guest-(?:[1-9][0-9]?|100)-(?:repair|build)|pyground-dataset-guest-(?:digits|wine|iris|search|ledger|forecast|tickets)|pyground-practical-v1-guest-(?:day|topic)\d+|pyground-practice-date-\d+|pyground-reviews-guest|pyground-lab-guest-\d+-(?:predict|debug|program|blank|extra)|pyground-experiment-guest-#(?:theory|project)\/[\w/-]+|pyground-last-problem)$/.test(key))continue;
         entries[key]=localStorage.getItem(key);
     }
     for(const q of days){
+        if(!q)continue;
         const key='pyground-v1-day-'+q.id;
         const value=localStorage.getItem(key)??localStorage.getItem('python-fieldwork-v1-day-'+q.id);
         if(value!==null)entries[key]=value;
@@ -21,7 +22,7 @@ function guestSnapshot(){
 function backupPlan(data,existing){
     if(data?.format!=='PyGround guest v1'||!data.entries||Object.getPrototypeOf(data.entries)!==Object.prototype)throw Error('Choose a PyGround guest backup.');
     const writes=[];
-    const validId=x=>/^[1-9]\d*$/.test(x)&&Number(x)<=days.length;
+    const validId=x=>/^[1-9]\d*$/.test(x)&&!!days[Number(x)-1];
     for(const [key,value] of Object.entries(data.entries)){
         if(typeof value!=='string')throw Error('Invalid backup value.');
         const day=key.match(/^pyground-v1-day-(\d+)$/);
@@ -33,7 +34,9 @@ function backupPlan(data,existing){
                 if(row.completed&&!old.completed)writes.push([key,JSON.stringify({...old,completed:true})]);
                 continue;
             }
-        }else if(/^pyground-dataset-guest-(digits|wine|iris|search)$/.test(key)){
+        }else if(/^pyground-workshop-v1-guest-([1-9][0-9]?|100)-(repair|build)$/.test(key)){
+            if(value.length>16000)throw Error('Invalid workshop draft.');
+        }else if(/^pyground-dataset-guest-(digits|wine|iris|search|ledger|forecast|tickets)$/.test(key)){
             if(value.length>24000)throw Error('Invalid data project draft.');
         }else if(key.startsWith('pyground-practical-v1-guest-')){
             const id=key.slice('pyground-practical-v1-guest-'.length), row=JSON.parse(value);

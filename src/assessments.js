@@ -39,6 +39,51 @@ const practicals = [
     {"id":"topic22","title":"Diverging bar chart","task":"Print [start,end] for each value in a stacked chart. Accumulate positive values to the right of zero and negative values independently to the left. Zero uses the positive side.","make":"values = [j%7-3 for j in range(i)]","sample":"values = [2,-1,3,-4]","start":"print([])","solution":"base = [0,0]\nout = []\nfor v in values:\n    side = int(v<0)\n    out.append([base[side],base[side]+v])\n    base[side] += v\nprint(out)","hint":"Track two running bases. Record each initial position before adding its value.","quiz":[]},
 ];
 const examFor = id => practicals.find(q=>q.id===id);
+// Short transfer checks complement the coding section. Preserve earlier passes.
+const topicChecks = [
+['Which expression rounds up a positive number n of items into boxes of five?', '(n + 4) // 5','n // 5 + 1','Try an exact multiple of five. An extra box would be empty.'],
+['What ends a consecutive run of failures?','The next success','Only the end of the input','Reset the current run at a success but keep the longest length.'],
+['Will lowercasing alone unify composed and decomposed accented letters?','No','Yes','Case and Unicode composition are different transformations.'],
+['What happens when a set receives the same seat ID twice?','It keeps one entry','It records two bookings','Sets track membership. Use separate counts when repeated requests matter.'],
+['What is the total of a nested list containing only empty lists?','0','1','No numeric leaves contribute to the sum.'],
+['Which design keeps two card balances separate?','Initialize each instance','Always update a shared class attribute','A balance belongs to an individual account.'],
+['How many adjacent pairs exist in five observations?','4','5','The first observation has no previous partner.'],
+['Will a relative path always begin with a slash?','No','Yes','A leading slash indicates an absolute POSIX path.'],
+['Which SQL clause can filter groups after counting duplicate keys?','HAVING','WHERE','WHERE filters input rows before grouping.'],
+['What separates a URL query from its path?','?','#','The hash introduces a fragment.'],
+['Where should the integer conversion error be caught to keep later rows?','Inside the record loop','Around the entire loop','A failure outside the loop can terminate processing early.'],
+['How should a filename with spaces be represented in an argument list?','One string','One string per word','A list already separates arguments, so whitespace can belong to a filename.'],
+['When one job finishes at minute 8, may another start at minute 8 on the same worker under half-open intervals?','Yes','No','The end instant is excluded from the old interval.'],
+['When departures and arrivals coincide and departure frees a platform immediately, which comes first?','Departure','Arrival','Release capacity before counting the next arrival.'],
+['Which centre changes less if 5, 6, 7 becomes 5, 6, 700?','Median','Mean','The middle sorted observation is still 6.'],
+['What would good calibration mean for many predictions near 0.8?','Roughly 80% are positive','Every prediction is correct','Calibration compares a probability with an observed frequency.'],
+['How can you shorten a vector while retaining its direction?','Multiply all coordinates by the same positive fraction','Replace all entries with the same number','Uniform scaling keeps coordinate ratios.'],
+['Which outcome is more surprising to a model?','Probability 0.01','Probability 0.8','Lower predicted probability gives greater negative log probability.'],
+['When showing one passage per source, when should you apply the result limit?','After selecting distinct sources','Before removing repeated sources','Filtering after truncating may leave unused slots.'],
+['If a call costs exactly the remaining allowance, does it exceed the budget?','No','Yes','A zero remaining balance after the call is allowed.'],
+['Is adding 24 hours always the same as advancing one business day?','No','Yes','Weekends and excluded dates may interrupt the sequence.'],
+['Where does a negative value belong on a horizontal diverging chart with increasing values to the right?','Left of zero','Right of zero','Both positive and negative bars share the same zero baseline.']
+];
+for(const q of practicals){
+    if(q.id.startsWith('topic')) q.quiz=[topicChecks[Number(q.id.slice(5))-1]];
+}
+function skillReport(){
+    const parts=stages.map(([name],i)=>{
+        const group=days.slice(i*10,i*10+10);
+        const missing=group.filter(d=>!complete(d.id));
+        const exams=practicals.filter(q=>q.id.startsWith('day')&&Math.floor((Number(q.id.slice(3))-1)/10)===i);
+        const pending=exams.filter(q=>!examState(q.id).passed);
+        const next=missing[0];
+        return '<article class="worked"><h3>'+esc(name)+'</h3><p>'+(10-missing.length)+'/10 daily challenges · '+
+            (exams.length-pending.length)+'/'+exams.length+' reviews</p>'+
+            (next?'<a class="button" href="#day/'+next.id+'">Continue · '+esc(next.title)+'</a>':pending.length?examLink(pending[0]):'<strong>Stage completed</strong>')+'</article>';
+    });
+    const topics=practicals.filter(q=>q.id.startsWith('topic'));
+    const count=topics.filter(q=>examState(q.id).passed).length;
+    return '<h2>Where to practise next</h2><p>Each stage includes ten daily challenges and the reviews due during those days. Weekly reviews can span two stages.</p>'+
+        '<details><summary>Show progress by stage</summary>'+parts.join('')+'</details><h3>Applied skills · '+count+' of '+topics.length+' passed</h3>'+
+        '<p>These optional checks include a reasoning question and a coding task. Previous passes remain valid. Try the new question even on topics you completed earlier.</p>';
+}
 const scienceExams = new Set(['day49','day56','day63','day70']);
 const examKey = id => 'pyground-practical-v1-'+(window.offlineStudio.account?.uid||'guest')+'-'+id;
 // IDs 9001..9100 and 9201..9222 are outside both question banks.
@@ -129,7 +174,7 @@ function examLink(q){
     return '<a class="button" href="#assessment/'+q.id+'">'+(examState(q.id).passed?'✓ ':'')+label+' · '+esc(q.title)+'</a>';
 }
 function examIndex(){
-    const exams=practicals.filter(q=>q.quiz.length);
+    const exams=practicals.filter(q=>q.id.startsWith('day'));
     const passed=exams.filter(q=>examState(q.id).passed).length;
     const solved=days.slice(0,100).filter(q=>complete(q.id)).length;
     const list=items=>items.map(q=>'<p>'+examLink(q)+'</p>').join('');
@@ -138,7 +183,7 @@ function examIndex(){
         '<h2>'+(passed===15 && solved===100?'Course mastered':'Course progress')+'</h2><p>'+solved+' / 100 daily problems · '+passed+' / 15 assessments</p>'+
         '<progress aria-label="Course progress" max="115" value="'+(solved+passed)+'"></progress>'+
         '<p>Mastery requires all daily problems, all 14 reviews and the final exam, including four library assessments. '+(window.offlineStudio.account?'Drafts and passes sync to your PyGround account.':'Guest work stays in this browser. Use Backup before clearing your data.')+' This is a self-study record.</p>'+
-        '<h2>Weekly reviews and final</h2>'+list(exams)+'<h2>Applied topic challenges</h2>'+list(practicals.filter(q=>!q.quiz.length))+'</div></section>';
+        skillReport()+'<h2>Weekly reviews and final</h2>'+list(exams)+'<h2>Applied topic challenges</h2>'+list(practicals.filter(q=>q.id.startsWith('topic')))+'</div></section>';
 }
 function practicalProgram(q,code,sample=false){
     const count=sample?1:q.id==='day63'?6:q.id==='day56'?12:50;
@@ -192,7 +237,7 @@ print(json.dumps(_grade(),ensure_ascii=False))`;
 function practicalView(id){
     const q=examFor(id);
     if(!q)return examIndex();
-    const weekly=q.quiz.length>0, day=Number(id.replace(/\D/g,'')), science=scienceExams.has(id);
+    const weekly=q.id.startsWith("day"), day=Number(id.replace(/\D/g,'')), science=scienceExams.has(id);
     const state=examState(id),key=examKey(id);
     const source=weekly?'#day/'+day:'#topic/'+day;
     const review=weekly?days.slice(day===100?98:day-7,day).map(d=>'<a href="#day/'+d.id+'">'+esc(d.title)+'</a>').join(' · '):'<a href="#theory/'+day+'">Review theory</a>';
@@ -245,7 +290,7 @@ function practicalView(id){
             return total+Number(correct);
         },0);
         const submitted=editor.value;
-        const intro=!sample&&weekly?'Quiz '+score+' / 3\n':'';
+        const intro=sample?'':'Quiz '+score+' / '+q.quiz.length+'\n';
         buttons.forEach(b=>b.disabled=true);
         status.textContent=intro+(science?'Loading packages and checking your program…':'Checking…');
         try{

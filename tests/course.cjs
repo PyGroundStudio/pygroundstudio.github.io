@@ -17,7 +17,13 @@ vm.runInContext(fs.readFileSync('src/assessments.js','utf8'),context);
 const assessmentTests=vm.runInContext('practicals.map(q=>[q.id,scienceExams.has(q.id), practicalProgram(q,q.solution), practicalProgram(q,q.start), practicalProgram(q,q.solution,true),q.quiz.length])',context);
 assert.equal(new Set(assessmentTests.map(q=>q[0])).size,37);
 assert.equal(assessmentTests.filter(q=>q[5]===3).length,15);
+assert.equal(assessmentTests.filter(q=>q[5]===1).length,22);
+assert.ok(vm.runInContext('practicals.every(q=>q.quiz.every(row=>row.length===4&&row[1]!==row[2]))',context));
 vm.runInContext(fs.readFileSync('src/programs.js','utf8'),context);
+vm.runInContext(fs.readFileSync('src/path.js','utf8'),context);
+assert.equal(vm.runInContext('bridges.length',context),100);
+assert.equal(vm.runInContext('new Set(bridges.map(b=>b[0])).size',context),100);
+vm.runInContext(fs.readFileSync('src/foundations.js','utf8'),context);
 vm.runInContext(fs.readFileSync('src/course.js','utf8')+'\n'+fs.readFileSync('src/projects.js','utf8')+
     '\nthis.projects=localProjects.concat(portfolio).map(p=>[p[4],projectTest(p)]);',context);
 const labs=[];
@@ -57,4 +63,9 @@ const browser=fs.readFileSync('src/browser.js','utf8');
 const suites=vm.runInNewContext(browser.slice(browser.indexOf('const largeSuites'),browser.indexOf('const initial = {}'))+
     '\nObject.keys(largeSuites).map(id=>[Number(id), loadCases(id)])');
 assert.equal(suites.length,13);
-console.log(JSON.stringify({assessmentTests,labs,projects:context.projects,dayPreparation,suites}));
+console.log(JSON.stringify({assessmentTests,labs,projects:context.projects,dayPreparation,suites,
+    repairs:Array.from({length:90},(_,n)=>{
+        const u=context.workshopUnit(n+11);
+        assert.notEqual(u.bug,u.fix,'Day '+(n+11));
+        return [u.fix,u.bug].map(code=>context.foundationPayload(code,u.checks));
+    })}));
