@@ -1,0 +1,572 @@
+@Start with the nonnegative integers in data. Apply each instruction to the whole current list in order.~[pick([0,1,7,8,15,16,31,32,63,64,99,100,r(0,511)]) for _ in range(n)]~import math, itertools, operator
+Binary weight~replace each number by its number of set bits~[x.bit_count() for x in v]
+Octal digits~interpret each octal spelling as decimal digits~[int(format(x,'o')) for x in v]
+Pairing cost~replace adjacent overlapping pairs by their absolute difference~[abs(a-b) for a,b in zip(v,v[1:])]
+Hundredths~split each amount in cents into whole units and leftover cents, flattening the pairs~[p for x in v for p in divmod(x,100)]
+Upper power~round each value up to a power of two, with zero becoming one~[1<<max(0,x-1).bit_length() for x in v]
+Square gap~measure how far each value lies above the nearest square at or below it~[x-math.isqrt(x)**2 for x in v]
+Parity bit~append a low bit to each binary number so the total number of ones is even~[2*x+x.bit_count()%2 for x in v]
+Rolling GCD~take the greatest common divisor of each nonempty prefix~[math.gcd(*v[:i+1]) for i in range(len(v))]
+Clock split~convert each duration in seconds to hours, minutes and seconds in one flat list~[z for x in v for z in (x//3600,x//60%60,x%60)]
+Digit checksum~sum the decimal digits of each number~[sum(map(int,str(x))) for x in v]
+Mixed fractions~replace each number x by the reduced numerator and denominator of x/60, flattened~[z for x in v for z in (x//math.gcd(x,60),60//math.gcd(x,60))]
+Byte swap~exchange the high and low bytes of the low 16 bits of each number~[(x%256)*256+x//256%256 for x in v]
+Gray encoding~encode each value by XOR with itself shifted right one bit~[x ^ (x>>1) for x in v]
+Complete tens~round each value to the nearest ten with halves rounded to the even multiple~[round(x,-1) for x in v]
+Last place~isolate the lowest set bit of each value as a power of two, using zero for zero~[x & -x for x in v]
+Series points~replace each x by the sum from one through x~[x*(x+1)//2 for x in v]
+Base 7~keep the final two base-seven digits of each value as a flat list, higher place first~[d for x in v for d in (x//7%7,x%7)]
+Tax included~extract the tax from each tax-inclusive price with a 20 percent markup, rounding tax down~[x//6 for x in v]
+Secret dial~replace each value by the shorter distance to zero on a circular dial of size 60~[min(x%60,(-x)%60) for x in v]
+Channel packing~combine consecutive nonoverlapping low bytes into big-endian words, padding a final missing byte with zero~[a%256*256+b%256 for a,b in zip(v[::2],v[1::2]+[0])]
+Cumulative mask~compute the bitwise OR of every nonempty prefix~list(itertools.accumulate(v,operator.or_))
+!Price display~format each amount in cents as a decimal string with two decimal places~[f'{x//100}.{x%100:02d}' for x in v]
+!Factor pairs~list the positive divisor pairs [a,b] with a at most b for each number in ascending a order, using an empty list for zero~[[[a,x//a] for a in range(1,math.isqrt(x)+1) if x%a==0] for x in v]
+!Hex register~format each number in uppercase hexadecimal padded to at least four digits~[format(x,'04X') for x in v]
+!Bucket boundaries~give the lowest and highest multiples of five enclosing each number as a pair, repeating an exact multiple~[[x//5*5,(x+4)//5*5] for x in v]
+@The list data records signed changes. Process the current sequence in order at each step. Positions start at zero.~[pick([0,-1,1,-6,6,r(-12,14)]) for _ in range(n)]~
+No overdraft~keep a change only if the sum of all original changes up to and including it is nonnegative~[x for i,x in enumerate(v) if sum(v[:i+1])>=0]
+Alternating lanes~put even positions before odd positions, preserving order within each group~v[::2]+v[1::2]
+First reversal~stop just before the second member of the first adjacent pair with strictly opposite signs~v[:next((i for i in range(1,len(v)) if v[i-1]*v[i]<0),len(v))]
+Undo button~cancel each change immediately followed by its negative, testing neighbors against the original list and dropping both members of all matching pairs~[x for i,x in enumerate(v) if (i==0 or v[i-1]!=-x) and (i+1==len(v) or v[i+1]!=-x)]
+Sign runs~keep the first element of each run of equal signs, treating zero as its own sign~[x for i,x in enumerate(v) if not i or (x>0,x<0)!=(v[i-1]>0,v[i-1]<0)]
+Overtime~double positive changes after position two~[x*2 if i>2 and x>0 else x for i,x in enumerate(v)]
+Reset marker~keep only the changes after the last zero or everything when absent~v[max((i+1 for i,x in enumerate(v) if x==0),default=0):]
+Rising edges~keep changes strictly larger than their immediate predecessor, skipping the first~[b for a,b in zip(v,v[1:]) if b>a]
+Refund cap~limit negative changes to a minimum of minus three while leaving credits alone~[max(-3,x) for x in v]
+Mirror debts~put absolute values of debts first in reverse occurrence order followed by all nonnegative changes in order~[-x for x in reversed(v) if x<0]+[x for x in v if x>=0]
+Step expansion~expand each change into unit steps of the same sign, dropping zero~[1 if x>0 else -1 for x in v for _ in range(abs(x))]
+Zero crossings~collect positions where the running sum crosses from nonnegative to negative~[i for i,x in enumerate(v) if sum(v[:i])>=0>sum(v[:i+1])]
+Bonus turns~repeat each positive multiple of three once immediately after itself~[x for x in v for _ in range(1+(x>0 and x%3==0))]
+Turn penalties~subtract the current position from every nonzero change~[x-i if x else 0 for i,x in enumerate(v)]
+Nearest checkpoint~replace each value with the number of positions since the last zero including a current zero, counting from position minus one initially~[i-max((j for j in range(i+1) if v[j]==0),default=-1) for i in range(len(v))]
+Keep extremes~keep only values strictly outside the range from minus two to two~[x for x in v if abs(x)>2]
+Paired shifts~sum successive nonoverlapping pairs, keeping a final single value~[sum(v[i:i+2]) for i in range(0,len(v),2)]
+Record lows~retain only strict record lows, including the first element~[x for i,x in enumerate(v) if not i or x<min(v[:i])]
+Local vote~replace each item by how many immediate neighbors are strictly smaller~[int(i>0 and v[i-1]<x)+int(i+1<len(v) and v[i+1]<x) for i,x in enumerate(v)]
+Overflow queue~move values greater than five to the back in their original order~[x for x in v if x<=5]+[x for x in v if x>5]
+Debt recovery~invert every change immediately following a negative one using original signs~[-x if i and v[i-1]<0 else x for i,x in enumerate(v)]
+!Audit trail~make a list of [position, change] for each change whose magnitude exceeds its position~[[i,x] for i,x in enumerate(v) if abs(x)>i]
+!Warning zones~label each change as loss, steady or gain according to sign~['loss' if x<0 else 'gain' if x>0 else 'steady' for x in v]
+!Staircase~create one row per change containing all integers from zero up or down to that value inclusive~[list(range(0,x+(1 if x>=0 else -1),1 if x>=0 else -1)) for x in v]
+!Night shift~produce separate lists for changes before and from the first negative value, with an empty second list if absent~(lambda k:[v[:k],v[k:]])(next((i for i,x in enumerate(v) if x<0),len(v)))
+@The value data is a Unicode string. Each instruction acts on the resulting string from the preceding step. Positions count Unicode code points from zero.~''.join(pick(['  ','aB','ß','é','a_','猫','42','?!','-','É','Aa','z','00','Σ','\n','Go']) for _ in range(n+1))~import re, unicodedata
+Case inversion~swap the case of every cased character~v.swapcase()
+Decomposition~expand canonical Unicode composites using NFD~unicodedata.normalize('NFD',v)
+Folded keys~apply Unicode case folding~v.casefold()
+Word starts~uppercase the first letter of every whitespace-separated token, keeping the rest unchanged and joining tokens with one space~' '.join(w[:1].upper()+w[1:] for w in v.split())
+Python identifiers~replace every run of non-word characters with a single underscore using Python regex rules~re.sub(r'\W+','_',v)
+Escape codes~write non-ASCII code points as bracketed decimal numbers~''.join(c if c.isascii() else '['+str(ord(c))+']' for c in v)
+Snake split~insert a space just before each uppercase ASCII letter except at position zero~re.sub(r'(?<!^)(?=[A-Z])',' ',v)
+Number mask~replace each run of decimal digits with one hash sign~re.sub(r'\d+','#',v)
+Word mirror~reverse each run of word characters separately~re.sub(r'\w+',lambda m:m[0][::-1],v)
+Vowel marker~surround every ASCII vowel in either case with parentheses~re.sub(r'[aeiouAEIOU]',lambda m:'('+m[0]+')',v)
+Double collapse~collapse consecutive identical characters to one, including line breaks~re.sub(r'(.)\1+',r'\1',v,flags=re.S)
+Text frame~center the text in a field four characters wider using dots~v.center(len(v)+4,'.')
+Digit relocation~move decimal digits to the front in stable order~''.join(sorted(v,key=lambda c:not c.isdecimal()))
+Letter borders~retain only letters and spaces between the first and last letters inclusive, including all letters~''.join(c for c in v if c.isalpha() or c==' ').strip()
+Rail fence~read characters at even positions then those at odd positions~v[::2]+v[1::2]
+Uppercase index~replace each uppercase character by its decimal position~''.join(str(i) if c.isupper() else c for i,c in enumerate(v))
+Mark words~enclose each run of word characters in square brackets~re.sub(r'\w+',lambda m:'['+m[0]+']',v)
+Whitespace map~replace each whitespace character with its Unicode category code~''.join(unicodedata.category(c) if c.isspace() else c for c in v)
+Odd alphabet~retain only characters occurring an odd number of times, in original order with repeats~''.join(c for c in v if v.count(c)%2)
+Boundary echoes~repeat the first and last character around the text, leaving empty text empty~v[:1]+v+v[-1:]
+Slug separators~replace hyphens and underscores with spaces, trim and join whitespace-separated parts with hyphens~'-'.join(v.replace('_',' ').replace('-',' ').split())
+!Token offsets~list [start, exclusive end] for every regex word run~[[m.start(),m.end()] for m in re.finditer(r'\w+',v)]
+!Character classes~list each distinct character with its Unicode category as a pair in first appearance order~[[c,unicodedata.category(c)] for c in dict.fromkeys(v)]
+!UTF-8 bytes~list the integer values of the UTF-8 bytes~list(v.encode())
+!Repeated pairs~list all two-character substrings appearing at multiple positions, keeping overlapping occurrences and repeats~[v[i:i+2] for i in range(len(v)-1) if v.find(v[i:i+2])!=v.rfind(v[i:i+2])]
+@The input data is a list of integer baskets. Empty baskets are allowed. Work on the current collection at each step and keep order unless instructed otherwise.~[[r(0,6) for _ in range(r(0,6))] for j in range(n)]~from itertools import zip_longest
+Basket union~combine all items into one basket of distinct sorted values~[sorted(set().union(*v))]
+Bag labels~prefix each basket with its zero-based position~[[i]+a for i,a in enumerate(v)]
+Transpose shelves~transpose the baskets into columns skipping missing cells~[[x for x in col if x!=None] for col in zip_longest(*v)]
+Running sets~replace every basket by the sorted union of baskets up to that point~[sorted(set().union(*v[:i+1])) for i in range(len(v))]
+Repeat buyers~keep items present in at least two different baskets with their original multiplicity~[[x for x in a if sum(x in b for b in v)>1] for a in v]
+Middle cut~split every basket in two, placing any odd extra item in the second half and keeping both halves~[part for a in v for part in (a[:len(a)//2],a[len(a)//2:])]
+Local ranks~replace each item with its zero-based rank among the sorted distinct items of its own basket~[[sorted(set(a)).index(x) for x in a] for a in v]
+Pair swaps~exchange adjacent nonoverlapping items inside each basket, leaving an odd final item alone~[[x for i in range(0,len(a),2) for x in a[i:i+2][::-1]] for a in v]
+Sparse shelves~drop empty baskets and any basket containing zero~[a for a in v if a and 0 not in a]
+Shared ends~move each first item to the end of the preceding basket cyclically, skipping missing first items~[a[1:]+v[(i+1)%len(v)][:1] for i,a in enumerate(v)]
+Duplicate receipt~keep only the second and later occurrences of each item within its basket~[[x for i,x in enumerate(a) if x in a[:i]] for a in v]
+Set fingerprint~replace each basket by its distinct values in first appearance order~[list(dict.fromkeys(a)) for a in v]
+List parity~partition the flattened items into an even basket then an odd one~[[x for a in v for x in a if x%2==p] for p in (0,1)]
+Basket weave~merge each adjacent nonoverlapping pair of baskets by concatenation, retaining an odd last basket~[sum(v[i:i+2],[]) for i in range(0,len(v),2)]
+Stable size~order baskets by ascending size, preserving ties~sorted(v,key=len)
+Nested differences~replace each basket by the sorted distinct items absent from its predecessor, comparing the first to an empty basket~[sorted(set(a)-set(v[i-1] if i else [])) for i,a in enumerate(v)]
+Padded trays~pad each basket with zero to match the longest basket~[a+[0]*(max(map(len,v))-len(a)) for a in v]
+Inverse positions~create one basket per distinct value in ascending order containing zero-based basket indices where present, once each~[[i for i,a in enumerate(v) if x in a] for x in sorted(set().union(*v))]
+Circular neighbors~append a copy of the next basket to each basket, wrapping around~[a+v[(i+1)%len(v)] for i,a in enumerate(v)]
+Outer shells~keep just the first and last items of each basket, retaining singletons only once~[a[:1]+a[1:][-1:] for a in v]
+Value ordering~sort items inside each basket by decreasing frequency then ascending value~[sorted(a,key=lambda x:(-a.count(x),x)) for a in v]
+!Bag totals~produce one sum per basket~list(map(sum,v))
+!Unique shapes~list distinct basket lengths in order of appearance~list(dict.fromkeys(map(len,v)))
+!Pair intersections~list sizes of distinct intersections for all pairs of different basket positions i less than j, in index order~[len(set(a)&set(b)) for i,a in enumerate(v) for b in v[i+1:]]
+!First occurrences~list [value, basket index, item index] at the first occurrence of each distinct value, ordered by value with zero-based indices~[[x]+list(min((i,a.index(x)) for i,a in enumerate(v) if x in a)) for x in sorted(set().union(*v))]
+@Write reusable functions for the following operations on data, a list of small nonnegative integers. Each function takes the previous result. Only the output is graded.~[r(0,12) for _ in range(n)]~from functools import reduce, lru_cache; import math
+Partial sums~use addition to scan each nonempty prefix~[sum(v[:i+1]) for i in range(len(v))]
+Recursive descent~expand each x into its countdown from x through one, concatenating the results~[i for x in v for i in range(x,0,-1)]
+Callback chain~apply square then subtract one to positive entries, leaving zeros unchanged~list(map(lambda x:x*x-1 if x else 0,v))
+Memoized paths~replace each x by the number of ways to climb x steps taking ones or twos, modulo 101, with one empty path~[(lambda f:f(f,x))(lru_cache(None)(lambda f,n:1 if n<2 else (f(f,n-1)+f(f,n-2))%101)) for x in v]
+Default threshold~retain values at least the first value, allowing empty input~list(filter(lambda x:x>=v[0],v))
+Function table~apply doubling, integer halving and digit summation cyclically starting with doubling~[(lambda x:x*2,lambda x:x//2,lambda x:sum(map(int,str(x))))[i%3](x) for i,x in enumerate(v)]
+Binary recursion~replace each number by its positive integer halving chain starting at itself and stopping before zero, flattening all chains~[x>>i for x in v for i in range(x.bit_length())]
+Local closure~add the last value to every earlier value and remove that last value~list(map(lambda x:x+v[-1],v[:-1]))
+Two arguments~combine corresponding values from opposite ends by greatest common divisor, using all positions~list(map(math.gcd,v,reversed(v)))
+Predicate factory~keep values divisible by any integer from two through five~[x for x in v if any(x%j==0 for j in range(2,6))]
+Repeated application~replace each item x by the result of dividing out all factors of two, preserving zero~[x//(x&-x) if x else 0 for x in v]
+Variadic range~replace each suffix by its maximum minus its minimum~[max(v[i:])-min(v[i:]) for i in range(len(v))]
+Custom comparator~sort by units digit then by descending value~sorted(v,key=lambda x:(x%10,-x))
+Delegate pairs~apply subtraction to overlapping pairs, taking the absolute difference~list(map(lambda a,b:abs(a-b),v,v[1:]))
+Return history~append the sum of the original list and its length as two extra arguments~v+[sum(v),len(v)]
+Recursive split~emit the middle value then recursively do the same for the left and right halves excluding it, choosing the right middle for even sizes~(lambda f:f(f,v))(lambda f,a:[a[len(a)//2]]+f(f,a[:len(a)//2])+f(f,a[len(a)//2+1:]) if a else [])
+Argument binding~repeat each entry at even zero-based positions twice, leaving odd positions single~[x for i,x in enumerate(v) for _ in range(2-i%2)]
+Fold digits~replace each positive x by one plus the remainder of x minus one divided by nine, leaving zero zero~list(map(lambda x:1+(x-1)%9 if x else 0,v))
+Result cache~remove calls with arguments already encountered, keeping first occurrences~list(dict.fromkeys(v))
+Pairwise product~multiply adjacent nonoverlapping pairs, treating an absent final partner as one~[math.prod(v[i:i+2]) for i in range(0,len(v),2)]
+Tail accumulator~replace each item by the maximum strictly before it, defaulting to zero~[max(v[:i],default=0) for i in range(len(v))]
+!Recursive depth~compute the number of times the list can be split into two nonempty parts by repeatedly taking only the longer half, or zero for length below two~max(0,(len(v)-1).bit_length()) if v else 0
+!Predicate indexes~list zero-based positions where the value is prime~[i for i,x in enumerate(v) if x>1 and all(x%d for d in range(2,math.isqrt(x)+1))]
+!Reduce product~multiply one plus each item together modulo 997, with empty product one~reduce(lambda a,x:a*(1+x)%997,v,1)
+!Sorted arguments~list original zero-based indices in stable ascending order of their values~sorted(range(len(v)),key=v.__getitem__)
+@Model each [stock, reserved] pair in data as an inventory object. Work with the current list at each stage. Quantities are nonnegative and overbooking is possible. Print objects as pairs. Only output is graded.~[[r(0,12),r(0,12)] for _ in range(n)]~class Item:§    def __init__(self,pair):§        self.stock,self.held = pair§    @property§    def free(self):§        return max(0,self.stock-self.held)§    def __iter__(self):§        yield self.stock§        yield self.held
+Release holds~cancel all reservations~[[x,0] for x,y in map(Item,v)]
+Fulfil orders~subtract as many reservations as possible from both fields~[[a.free,max(0,a.held-a.stock)] for a in map(Item,v)]
+Reject invalid~discard overbooked objects~[[x,y] for x,y in map(Item,v) if x>=y]
+Unlimited restock~add just enough units to cover all holds on each object~[[max(x,y),y] for x,y in map(Item,v)]
+Pool lots~combine consecutive pairs of objects by adding matching fields, retaining an unpaired lot~[[sum(col) for col in zip(*map(Item,v[i:i+2]))] for i in range(0,len(v),2)]
+Custom ordering~sort stably by decreasing free stock, defined as stock minus held floored at zero~sorted(v,key=lambda p:-Item(p).free)
+Split warehouse~split every object into two, putting floor halves of both fields in the first and leftovers in the second~[pair for x,y in map(Item,v) for pair in ([x//2,y//2],[(x+1)//2,(y+1)//2])]
+Restock trigger~double the stock of any object whose holds exceed half its stock~[[x*2 if y*2>x else x,y] for x,y in map(Item,v)]
+Atomic purchase~subtract one stock unit only when stock exceeds reservations~[[x-int(x>y),y] for x,y in map(Item,v)]
+Waiting list~move the reserved quantities one object to the right cyclically without moving stock~[[a.stock,Item(v[i-1]).held] for i,a in enumerate(map(Item,v))]
+Add buffer~increase stock by one unit per three reserved units, rounding up~[[x+(y+2)//3,y] for x,y in map(Item,v)]
+Reservation cap~limit reservations to half the stock rounded down~[[x,min(y,x//2)] for x,y in map(Item,v)]
+Virtual merge~append an object holding the sum of each field over all objects, using zeros for an empty list~v+[[sum(a.stock for a in map(Item,v)),sum(a.held for a in map(Item,v))]]
+Clone available~after each object with spare stock insert a new object holding only that spare stock with no reservations~[p for a in map(Item,v) for p in ([list(a),[a.free,0]] if a.free else [list(a)])]
+Mirror limits~exchange the stock and reservation quantities of every object~[[y,x] for x,y in map(Item,v)]
+Pack sizes~round each stock up to a multiple of four~[[(x+3)//4*4,y] for x,y in map(Item,v)]
+Book free space~reserve all free stock while keeping existing excess holds~[[x,max(x,y)] for x,y in map(Item,v)]
+Shared owner~combine lots having equal stock by summing only their holds, keeping first stock order~[[k,sum(a.held for a in map(Item,v) if a.stock==k)] for k in dict.fromkeys(x for x,y in v)]
+Partial release~cancel up to three reservations on each object~[[x,max(0,y-3)] for x,y in map(Item,v)]
+Priority class~move overbooked lots to the front, retaining order in each group~sorted(v,key=lambda p:Item(p).stock>=Item(p).held)
+Shelf limit~keep only objects whose stock is at least the current mean stock~[list(a) for a in map(Item,v) if a.stock*len(v)>=sum(x for x,y in v)]
+!Display protocol~format each object as reserved/stock with no spaces, producing a list of strings~[f'{y}/{x}' for x,y in map(Item,v)]
+!Shortage alert~list the zero-based positions and missing units as pairs for overbooked items~[[i,y-x] for i,(x,y) in enumerate(map(Item,v)) if y>x]
+!Valuation~calculate total free stock across all items~sum(a.free for a in map(Item,v))
+!Equality protocol~group zero-based positions of identical objects into lists in order of first occurrence~[[i for i,a in enumerate(map(Item,v)) if tuple(a)==p] for p in dict.fromkeys(map(tuple,v))]
+@Treat data as a finite stream of nonnegative integers. Practice with itertools and generators. Materialize the final output as a list unless a single value is requested.~[pick([0,1,2,2,3,4,r(0,9)]) for _ in range(n+1)]~import itertools as it, operator
+Adjacent sums~sum consecutive overlapping pairs~[a+b for a,b in it.pairwise(v)]
+Delta stream~subtract each previous item from the following one~[b-a for a,b in it.pairwise(v)]
+Cycle preview~read five items from a cycling copy, leaving an empty stream empty~list(it.islice(it.cycle(v),5))
+Skip header~discard leading values below three~list(it.dropwhile(lambda x:x<3,v))
+Stop packet~keep everything before the first zero, excluding it~list(it.takewhile(bool,v))
+Decimation~read every third value starting at index one~list(it.islice(v,1,None,3))
+Run lengths~replace runs of identical numbers with their lengths~[len(list(g)) for k,g in it.groupby(v)]
+Cumulate~produce the running sum~list(it.accumulate(v))
+Stream high-water marks~produce the maximum seen so far at each point~list(it.accumulate(v,max))
+Interleave copies~alternate the current list with its reverse, beginning with the first original item~list(it.chain.from_iterable(zip(v,reversed(v))))
+Even selector~retain the values whose previous item was even, always keeping the first~list(it.compress(v,[True]+[x%2==0 for x in v]))
+Chained pages~append the first two values to the end, or fewer if unavailable~list(it.chain(v,v[:2]))
+Enumerated offsets~subtract the zero-based position from each value~list(it.starmap(lambda i,x:x-i,enumerate(v)))
+Batch maxima~take the maximum in each nonoverlapping group of three, keeping a short final group~[max(v[i:i+3]) for i in range(0,len(v),3)]
+Zip padding~interleave first and second halves, giving the second half the odd extra and filling missing values with zero~list(it.chain.from_iterable(it.zip_longest(v[:len(v)//2],v[len(v)//2:],fillvalue=0)))
+Repeater~repeat each item as many times as its remainder modulo four~list(it.chain.from_iterable(it.repeat(x,x%4) for x in v))
+Complement filter~discard items divisible by three~list(it.filterfalse(lambda x:x%3==0,v))
+Lookahead~keep values followed by a strictly smaller value~[a for a,b in it.pairwise(v) if b<a]
+Parity groups~replace consecutive runs of equal parity with their sums~[sum(g) for k,g in it.groupby(v,lambda x:x%2)]
+Prefix XOR~produce cumulative bitwise XOR starting with an explicit zero~list(it.accumulate(v,operator.xor,initial=0))
+Diagonal pairs~form absolute differences for all position pairs from the first five items, in combinations order~[abs(a-b) for a,b in it.combinations(v[:5],2)]
+!Ordered selections~list ordered pairs from the first four positions without reusing a position, in permutations order~[list(p) for p in it.permutations(v[:4],2)]
+!Cartesian corner~list all pairs of a value from the first two positions and one from the last two, first coordinate outermost~[list(p) for p in it.product(v[:2],v[-2:])]
+!First collision~give the zero-based position of the first repeated value or minus one~next((i for i,x in enumerate(v) if x in v[:i]),-1)
+!Group tags~list each consecutive run as [value,length]~[[x,len(list(g))] for x,g in it.groupby(v)]
+@The list data contains relative POSIX file names. Treat paths as text and never access disk. Preserve order unless sorting is requested.~[pick(['src/','out/','docs/v1/','tmp/',''])+pick(['a','beta','my file','.env','run_2','café','test.data'])+pick(['.txt','.CSV','.py','.tar.gz','.md','']) for _ in range(n)]~from pathlib import PurePosixPath as P; import json, csv, io, urllib.parse
+Backup names~append .bak to every path~[p+'.bak' for p in v]
+Suffix removal~remove just the last extension using pathlib semantics~[str(P(p).with_suffix('')) for p in v]
+Bundle folder~move each file directly into a folder named after its lowercase last extension without the leading dot, using misc for no extension~[(P(p).suffix[1:].lower() or 'misc')+'/'+P(p).name for p in v]
+Case-sensitive glob~keep files matching the case-sensitive pathlib pattern *.txt or *.py~[p for p in v if P(p).match('*.txt') or P(p).match('*.py')]
+Flatten tree~replace each slash by two underscores~[p.replace('/','__') for p in v]
+Sequence prefix~prefix each basename with its one-based position padded to three digits and a dash~[str(P(p).with_name(f'{i:03d}-'+P(p).name)) for i,p in enumerate(v,1)]
+Relative mirrors~prefix each path with mirror/ and append a second copy prefixed with cold/ immediately afterwards~[d+p for p in v for d in ('mirror/','cold/')]
+Archive extraction~strip .tar.gz and .gz endings if present, preferring the longest match~[p[:-7] if p.endswith('.tar.gz') else p.removesuffix('.gz') for p in v]
+Name normalization~lowercase only the basename and replace its spaces with hyphens~[str(P(p).with_name(P(p).name.lower().replace(' ','-'))) for p in v]
+Root audit~keep only paths with at least one directory component~[p for p in v if len(P(p).parts)>1]
+Byte ordering~sort stably by UTF-8 byte length then by path~sorted(v,key=lambda p:(len(p.encode()),p))
+URI representation~percent-encode paths preserving slashes and unreserved characters~[urllib.parse.quote(p) for p in v]
+Stem directory~add a parent directory directly above each file named after its stem~[str(P(p).parent/P(p).stem/P(p).name) for p in v]
+Change format~replace the final suffix with .json, appending if absent~[str(P(p).with_suffix('.json')) for p in v]
+Shard files~insert a top-level directory named by the first lowercase character of the basename, using hidden for a leading dot~[('hidden' if P(p).name.startswith('.') else P(p).name[0].lower())+'/'+p for p in v]
+Unique basename~keep only the first path for every exact basename~[p for i,p in enumerate(v) if P(p).name not in [P(x).name for x in v[:i]]]
+Directory listing~order by parent path then by case-folded filename, preserving ties~sorted(v,key=lambda p:(str(P(p).parent),P(p).name.casefold()))
+Name index~keep just the final component of each path~[P(p).name for p in v]
+File pairs~insert a matching checksum path ending in .sha256 after each original path~[x for p in v for x in (p,p+'.sha256')]
+Public export~discard any path with a component beginning with a dot~[p for p in v if all(not x.startswith('.') for x in P(p).parts)]
+Packaging~keep files with a final extension and replace the entire filename with its stem plus .zip~[str(P(p).with_suffix('.zip')) for p in v if P(p).suffix]
+!Serialize a path manifest~serialize each path as a JSON string preserving Unicode and separate with newline characters without a trailing newline~'\n'.join(json.dumps(p,ensure_ascii=False) for p in v)
+!CSV field~produce one double-quoted comma-separated row quoting every path without a line ending~','.join('"'+p.replace('"','""')+'"' for p in v)
+!Directory report~list [parent path, file count] by sorted parent path, using a dot for root~[[d,sum(str(P(p).parent)==d for p in v)] for d in sorted({str(P(p).parent) for p in v})]
+!File metadata~list [filename, extension including dot, UTF-8 path size] per file using pathlib suffix rules~[[P(p).name,P(p).suffix,len(p.encode())] for p in v]
+@The list data contains [shop, amount] rows. Use SQLite in memory with columns shop and amount. Each query reads the previous rows as table t in insertion order, with rowid starting at one. Keep insertion order unless specified. Print query rows as lists.~[[r(1,4),r(0,15)] for _ in range(n+1)]~import sqlite3; def query(rows,sql):§    db=sqlite3.connect(':memory:')§    db.execute('CREATE TABLE t(shop INTEGER,amount INTEGER)')§    db.executemany('INSERT INTO t VALUES (?,?)',rows)§    result=[list(row) for row in db.execute(sql)]§    db.close()§    return result
+Store totals~group by shop and use sum as amount ordered by shop~query(v,'SELECT shop,SUM(amount) FROM t GROUP BY shop ORDER BY shop')
+Branch comparison~keep rows strictly above their own shop average amount~query(v,'SELECT * FROM t WHERE amount>(SELECT AVG(amount) FROM t b WHERE b.shop=t.shop) ORDER BY rowid')
+Window balance~replace amounts by cumulative sums per shop~query(v,'SELECT shop,SUM(amount) OVER(PARTITION BY shop ORDER BY rowid) FROM t ORDER BY rowid')
+Price ladder~replace amounts with dense ranks by descending amount starting at one~query(v,'SELECT shop,DENSE_RANK() OVER(ORDER BY amount DESC) FROM t ORDER BY rowid')
+Latest invoices~keep only the last row per shop~query(v,'SELECT * FROM t WHERE rowid IN (SELECT MAX(rowid) FROM t GROUP BY shop) ORDER BY rowid')
+Price floor~raise amounts below five to five~query(v,'SELECT shop,MAX(amount,5) FROM t ORDER BY rowid')
+Large sales~sort by descending amount then insertion order and keep at most three~query(v,'SELECT * FROM t ORDER BY amount DESC,rowid LIMIT 3')
+Daily lag~replace each amount by its difference from the preceding row across all shops, using zero as the initial preceding value~query(v,'SELECT shop,amount-LAG(amount,1,0) OVER(ORDER BY rowid) FROM t ORDER BY rowid')
+Cross-store pairs~output [first shop, combined amount] for each earlier and later row from different shops in rowid pair order~query(v,'SELECT a.shop,a.amount+b.amount FROM t a JOIN t b ON a.rowid<b.rowid AND a.shop!=b.shop ORDER BY a.rowid,b.rowid')
+Customer frequency~replace amounts by the total number of rows for the same shop~query(v,'SELECT shop,COUNT(*) OVER(PARTITION BY shop) FROM t ORDER BY rowid')
+Shop leaderboard~order by shop then decreasing amount then original rowid~query(v,'SELECT * FROM t ORDER BY shop,amount DESC,rowid')
+Group rebate~deduct two from every amount at shops with at least two rows~query(v,'SELECT shop,amount-CASE WHEN COUNT(*) OVER(PARTITION BY shop)>=2 THEN 2 ELSE 0 END FROM t ORDER BY rowid')
+Unique shops~retain rows with a shop occurring just once~query(v,'SELECT * FROM t WHERE shop IN (SELECT shop FROM t GROUP BY shop HAVING COUNT(*)=1) ORDER BY rowid')
+Normalize keys~replace shop by its ascending dense rank starting at one~query(v,'SELECT DENSE_RANK() OVER(ORDER BY shop),amount FROM t ORDER BY rowid')
+Neighbor average~replace each amount with the sum of itself and its available immediate neighbors divided by their count, truncating toward zero~query(v,'SELECT shop,CAST(AVG(amount) OVER(ORDER BY rowid ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) AS INTEGER) FROM t ORDER BY rowid')
+Double entry~append a second copy of all rows with negated amounts in the same order~query(v,'SELECT * FROM t ORDER BY rowid')+query(v,'SELECT shop,-amount FROM t ORDER BY rowid')
+Shop extremes~replace each amount with its distance below its shop maximum~query(v,'SELECT shop,MAX(amount) OVER(PARTITION BY shop)-amount FROM t ORDER BY rowid')
+Offset page~skip two rows and take at most four~query(v,'SELECT * FROM t ORDER BY rowid LIMIT 4 OFFSET 2')
+Receipt serial~replace amount by the running one-based row number within its shop~query(v,'SELECT shop,ROW_NUMBER() OVER(PARTITION BY shop ORDER BY rowid) FROM t ORDER BY rowid')
+Odd accounts~keep odd-numbered shops only~query(v,'SELECT * FROM t WHERE shop%2!=0 ORDER BY rowid')
+Branch merger~rename shops one and two to shop zero~query(v,'SELECT CASE WHEN shop IN (1,2) THEN 0 ELSE shop END,amount FROM t ORDER BY rowid')
+!Daily summary~produce one row containing number of shops, minimum and maximum amounts, using zero for missing extrema~query(v,'SELECT COUNT(DISTINCT shop),COALESCE(MIN(amount),0),COALESCE(MAX(amount),0) FROM t')
+!Subtotal grid~output [shop, count, total, maximum] by ascending shop~query(v,'SELECT shop,COUNT(*),SUM(amount),MAX(amount) FROM t GROUP BY shop ORDER BY shop')
+!Invoice changes~list [rowid, shop, amount] for each row whose shop differs from the previous, including the first~query(v,'SELECT rowid,* FROM t WHERE shop!=COALESCE((SELECT shop FROM t b WHERE b.rowid=t.rowid-1),-1) ORDER BY rowid')
+!Range groups~output [amount, distinct shop count] by ascending amount~query(v,'SELECT amount,COUNT(DISTINCT shop) FROM t GROUP BY amount ORDER BY amount')
+@Work offline on data, a list of absolute HTTP or HTTPS URLs. Use urllib.parse rules. Transform each current URL in order unless told to filter or sort. Never make network requests.~[pick(['http://','https://'])+pick(['a.test','api.b.test','c.test:8000'])+pick(['/','/books','/a/b','/X%20Y'])+pick(['','?tag=A&tag=B','?q=a+b','?x=&p=2','?q=%2B#x','#top']) for _ in range(n)]~from urllib.parse import urlsplit as parse, urlencode, parse_qsl, quote; def params(p):§    return parse_qsl(p.query,keep_blank_values=True)
+HTTPS redirect~set the scheme to https~[p._replace(scheme='https').geturl() for p in map(parse,v)]
+Tracking cleanup~remove query and fragment~[p._replace(query='',fragment='').geturl() for p in map(parse,v)]
+Page markers~append a page query pair equal to the one-based position, re-encoding all decoded pairs including blanks~[p._replace(query=urlencode(params(p)+[('page',i)])).geturl() for i,p in enumerate(map(parse,v),1)]
+Regional mirror~prefix each authority with eu. preserving ports~[p._replace(netloc='eu.'+p.netloc).geturl() for p in map(parse,v)]
+Path version~prefix the path with /v2~[p._replace(path='/v2'+p.path).geturl() for p in map(parse,v)]
+Query whitelist~keep only addresses with at least one query parameter~[p.geturl() for p in map(parse,v) if params(p)]
+Origin quota~keep the first URL per hostname ignoring ports and scheme~[u for i,u in enumerate(v) if parse(u).hostname not in [parse(x).hostname for x in v[:i]]]
+API priority~sort by hostname then path preserving ties~sorted(v,key=lambda u:(parse(u).hostname,parse(u).path))
+Proxy route~move the original authority to the first path segment under https://proxy.test keeping query and fragment~['https://proxy.test/'+p.netloc+p._replace(scheme='',netloc='').geturl() for p in map(parse,v)]
+Root probe~insert the origin with a root slash immediately before each original address~[x for u in v for x in (parse(u)._replace(path='/',query='',fragment='').geturl(),u)]
+Canonical slash~ensure exactly one trailing path slash~[p._replace(path=p.path.rstrip('/')+'/').geturl() for p in map(parse,v)]
+Port filter~retain only URLs with no explicit port~[u for u in v if parse(u).port is None]
+Anchor tags~set the fragment to the hostname excluding the port~[p._replace(fragment=p.hostname).geturl() for p in map(parse,v)]
+Callback encoding~wrap each complete address as a percent-encoded next parameter at https://login.test/ using percent encoding with no extra safe characters~['https://login.test/?next='+quote(u,safe='') for u in v]
+Canonical host~replace every authority with api.test and no port~[p._replace(netloc='api.test').geturl() for p in map(parse,v)]
+Color associations~produce one URL per decoded query pair including blanks with just that pair re-encoded, omitting addresses without pairs~[p._replace(query=urlencode([pair])).geturl() for p in map(parse,v) for pair in params(p)]
+Static manifest~append .json to each path after removing trailing slashes~[p._replace(path=p.path.rstrip('/')+'.json').geturl() for p in map(parse,v)]
+Short queue~serve shortest addresses first by character count preserving ties~sorted(v,key=len)
+Tag mirror~append a backup copy of the list with scheme http and fragment retry~v+[p._replace(scheme='http',fragment='retry').geturl() for p in map(parse,v)]
+Root exclusions~discard addresses whose path is exactly a single slash~[u for u in v if parse(u).path!='/']
+Load distribution~insert the zero-based position modulo three followed by a dot before each authority~[p._replace(netloc=str(i%3)+'.'+p.netloc).geturl() for i,p in enumerate(map(parse,v))]
+!Request lines~produce GET request lines as strings with raw path, optional question mark and raw query, and HTTP/1.1 separated by single spaces~['GET '+p.path+('?'+p.query if p.query else '')+' HTTP/1.1' for p in map(parse,v)]
+!Host census~list [hostname,count] sorted by hostname ignoring ports~[[h,sum(parse(u).hostname==h for u in v)] for h in sorted({parse(u).hostname for u in v})]
+!Parameter audit~list decoded [name,value] pairs including blanks from all addresses in sequence~[list(pair) for p in map(parse,v) for pair in params(p)]
+!Routing table~produce [protocol,hostname,port,path] per address with defaults 80 for http and 443 for https~[[p.scheme,p.hostname,p.port or (443 if p.scheme=='https' else 80),p.path] for p in map(parse,v)]
+@The input data contains raw text fields. Test each validation rule independently on the current list. Use Python int with base ten for integer parsing and preserve order.~[pick(['',' ','+8','-3','00','7.0','42','7','0','12x','?','1_2',' 4 ','007','NaN','1e2','-1']) for _ in range(n+2)]~def valid(s):§    try:§        int(s)§        return True§    except ValueError:§        return False
+Strict decimal~keep only fields consisting entirely of decimal digits~[s for s in v if s.isdecimal()]
+Safe fallback~replace failed integer parses by the string 0~[s if valid(s) else '0' for s in v]
+Canonical parser~discard invalid integers and rewrite the remaining values in standard decimal notation~[str(int(s)) for s in v if valid(s)]
+First exception~truncate just before the first invalid integer~v[:next((i for i,s in enumerate(v) if not valid(s)),len(v))]
+Whitespace fixture~strip whitespace and remove empty results~[s.strip() for s in v if s.strip()]
+Failing sample~retain invalid integers only~[s for s in v if not valid(s)]
+Digit repair~remove all characters other than decimal digits, including signs~[''.join(c for c in s if c.isdecimal()) for s in v]
+Error offset~replace failed parses with the string E followed by the zero-based field position~[s if valid(s) else 'E'+str(i) for i,s in enumerate(v)]
+Division guard~discard valid representations of zero, preserving invalid fields~[s for s in v if not valid(s) or int(s)!=0]
+Signed inputs~prefix a plus sign to any field whose first character is a decimal digit~['+'+s if s[:1].isdecimal() else s for s in v]
+Boundary probes~replace each valid integer with its predecessor and successor as two decimal strings, keeping invalid text once~[x for s in v for x in ([str(int(s)-1),str(int(s)+1)] if valid(s) else [s])]
+Range assertion~keep valid integers in the inclusive interval zero to ten without changing spelling~[s for s in v if valid(s) and 0<=int(s)<=10]
+Minimal reproducer~keep the first field of every distinct length~[s for i,s in enumerate(v) if len(s) not in list(map(len,v[:i]))]
+Exception order~move failures to the front preserving both group orders~sorted(v,key=valid)
+Lost character~remove the last character of every nonempty field~[s[:-1] for s in v]
+Clamped result~replace valid integers with their decimal value clamped between minus one and one, leaving failures unchanged~[str(min(1,max(-1,int(s)))) if valid(s) else s for s in v]
+Negative test~append a question mark to each valid integer~[s+'?' if valid(s) else s for s in v]
+Padded entry~use Python zfill to pad every field to at least four characters~[s.zfill(4) for s in v]
+Retry fields~repeat invalid fields immediately once~[s for s in v for _ in range(1 if valid(s) else 2)]
+State recovery~replace each invalid integer by the latest preceding valid spelling or an empty string if unavailable~[next((x for x in reversed(v[:i+1]) if valid(x)),'') for i in range(len(v))]
+Delimiter damage~merge adjacent nonoverlapping fields without a separator keeping an odd final field~[''.join(v[i:i+2]) for i in range(0,len(v),2)]
+!Type report~list int for successful conversions and ValueError for failures~['int' if valid(s) else 'ValueError' for s in v]
+!Round-trip test~list indices where parsing and converting back to text changes the field, ignoring failures and counting from zero~[i for i,s in enumerate(v) if valid(s) and str(int(s))!=s]
+!Assertion log~list [index, original field] for invalid or negative integers using zero-based indices~[[i,s] for i,s in enumerate(v) if not valid(s) or int(s)<0]
+!Parse totals~produce a pair containing the sum of valid integers and the number of failures~[sum(int(s) for s in v if valid(s)),sum(not valid(s) for s in v)]
+@The value data is a list of command-line argument strings after tokenization, excluding the executable. Never run a command. Treat flags as strings beginning with a dash unless specified otherwise.~[pick(['--user=jo','-v','--dry-run','a.py','data.csv','--','--key=','a b','-abc','--n=2','X=3','demo','']) for j in range(n+1)]~import shlex, os
+Flag terminator~keep only arguments before the first exact -- marker~v[:v.index('--')] if '--' in v else v
+Assignment split~split each argument at the first equals sign, flattening the parts~[z for x in v for z in x.split('=',1)]
+Argument quoting~quote each token independently with POSIX shlex.quote~list(map(shlex.quote,v))
+Long names~replace hyphens with underscores in every token after stripping all leading dashes~[x.lstrip('-').replace('-','_') for x in v]
+Verbose alias~expand short single-dash clusters into individual single-dash flags, preserving other tokens~[z for x in v for z in (['-'+c for c in x[1:]] if x.startswith('-') and not x.startswith('--') and len(x)>1 else [x])]
+Flag reorder~move flags before positionals without changing order within either group~sorted(v,key=lambda x:not x.startswith('-'))
+Required values~drop blank or whitespace-only arguments and arguments ending with an equals sign~[x for x in v if x.strip() and not x.endswith('=')]
+First option~keep just the first occurrence of each token key, defined as the part before its first equals sign~[x for i,x in enumerate(v) if x.split('=',1)[0] not in [a.split('=',1)[0] for a in v[:i]]]
+Package namespace~prefix each token with app. after removing any final .py suffix~['app.'+x.removesuffix('.py') for x in v]
+Default switches~insert --input immediately before each positional argument~[z for x in v for z in ([x] if x.startswith('-') else ['--input',x])]
+Response files~prefix each nonflag with @~[x if x.startswith('-') else '@'+x for x in v]
+Environment keys~uppercase the part before the first equals sign, preserving the remainder~[x.partition('=')[0].upper()+''.join(x.partition('=')[1:]) for x in v]
+Positional slice~keep all nonflags including empty strings~[x for x in v if not x.startswith('-')]
+Override values~replace the text after every first equals sign with an asterisk~[x.split('=',1)[0]+'=*' if '=' in x else x for x in v]
+Import spelling~map every dot to a slash and append .py to each argument~[x.replace('.','/')+'.py' for x in v]
+Version switch~add --version at index one or at the end if shorter~v[:1]+['--version']+v[1:]
+Script root~drop the extension from each token using POSIX splitext~[os.path.splitext(x)[0] for x in v]
+Batch boundaries~insert a -- separator before every third argument, counting from one~[z for i,x in enumerate(v,1) for z in (['--',x] if i%3==0 else [x])]
+Parser fallback~replace each empty token with the preceding original token or default if first~[x if x else v[i-1] if i else 'default' for i,x in enumerate(v)]
+Flag priority~sort by decreasing number of leading dashes, then alphabetically~sorted(v,key=lambda x:(len(x.lstrip('-'))-len(x),x))
+Literal mode~duplicate every dash character~[x.replace('-','--') for x in v]
+!Invocation~join arguments into one shell-quoted string using shlex.join~shlex.join(v)
+!Parse pairs~list [key,value] for all arguments containing an equals sign, splitting once~[x.split('=',1) for x in v if '=' in x]
+!Token spans~list [start,exclusive end] for each token if joined by one space without quoting, starting at zero~[[sum(map(len,v[:i]))+i,sum(map(len,v[:i+1]))+i] for i in range(len(v))]
+!Option count~list [flag,count] pairs in first appearance order counting exact flag spellings~[[x,v.count(x)] for x in dict.fromkeys(v) if x.startswith('-')]
+@The input data contains [arrival, duration] jobs. Use integer time and nonnegative durations. Process the current list in order unless specified. A single worker starts free at zero and waits for each arrival.~[[r(0,10),r(1,7)] for j in range(n+1)]~def run(jobs):§    now=0§    for a,d in jobs:§        start=max(a,now)§        now=start+d§        yield a,d,start,now
+Serial dispatch~replace each arrival with its actual single-worker start~[[s,d] for a,d,s,f in run(v)]
+Arrival ordering~sort by arrival preserving ties~sorted(v,key=lambda x:x[0])
+Short jobs~sort by duration then arrival~sorted(v,key=lambda x:(x[1],x[0]))
+First timeout~discard the first job waiting longer than three units and all later jobs~v[:next((i for i,(a,d,s,f) in enumerate(run(v)) if s-a>3),len(v))]
+Time slicing~split each duration exceeding two into successive pieces of at most two, keeping the same arrival and treating zero as one zero-length job~[[a,min(2,d-i)] for a,d in v for i in range(0,max(1,d),2)]
+Join barrier~set every arrival to the latest arrival~[[max(x for x,y in v),d] for a,d in v]
+Parallel completion~replace arrival with independent finish time assuming unlimited workers~[[a+d,d] for a,d in v]
+Deadline queue~order jobs by earliest arrival plus duration, preserving ties~sorted(v,key=sum)
+Cold start~add one unit to the duration of the first job and every job following a strictly positive idle gap in the original serial schedule~[[a,d+int(i==0 or a>list(run(v))[i-1][3])] for i,(a,d) in enumerate(v)]
+Timeout budget~cap each duration so independent finish is at most time eight where possible, assigning zero to later arrivals~[[a,max(0,min(d,8-a))] for a,d in v]
+Two lanes~alternate assignment to two workers, replacing arrivals by actual starts and preserving the input order~[[list(run(v[i%2::2]))[i//2][2],d] for i,(a,d) in enumerate(v)]
+Queue latency~replace durations by single-worker waiting times~[[a,s-a] for a,d,s,f in run(v)]
+Grace period~retain only jobs that start within two units of arrival in the original serial schedule~[[a,d] for a,d,s,f in run(v) if s-a<=2]
+Batch tick~round arrivals up to the nearest multiple of four~[[(a+3)//4*4,d] for a,d in v]
+Task fan-out~create two jobs for each original arrival with floor half and remaining duration respectively~[[a,k] for a,d in v for k in (d//2,d-d//2)]
+Deferred work~shift each arrival later by its zero-based queue position~[[a+i,d] for i,(a,d) in enumerate(v)]
+Simultaneous jobs~combine jobs with equal arrivals into one job summing their durations, preserving first arrival appearance~[[a,sum(y for x,y in v if x==a)] for a in dict.fromkeys(x for x,y in v)]
+Cooldown~set each arrival to one unit after its original serial completion~[[f+1,d] for a,d,s,f in run(v)]
+Overloaded slots~keep only jobs whose arrival lies inside another independent job interval including start and excluding finish~[[a,d] for i,(a,d) in enumerate(v) if any(j!=i and x<=a<x+y for j,(x,y) in enumerate(v))]
+Admission cost~add one unit of duration per earlier job with the same arrival~[[a,d+sum(x==a for x,y in v[:i])] for i,(a,d) in enumerate(v)]
+Checkpoint cost~add one unit for every full three duration units~[[a,d+d//3] for a,d in v]
+!Busy intervals~list [start,finish] pairs in single-worker order~[[s,f] for a,d,s,f in run(v)]
+!Turnaround audit~list each serial completion time minus its arrival~[f-a for a,d,s,f in run(v)]
+!Pool occupancy~list independent active job counts at integer ticks from zero until just before the last finish, excluding jobs at their finish tick~[sum(a<=t<a+d for a,d in v) for t in range(max(map(sum,v),default=0))]
+!Idle slots~list all idle integer ticks before the final serial completion, excluding busy start ticks and including free finish ticks~[t for t in range(max((f for a,d,s,f in run(v)),default=0)) if not any(s<=t<f for a,d,s,f in run(v))]
+@Treat data as a directed graph represented by [source, target] integer edges. Nodes are the endpoints that occur. Preserve edge order and parallel edges unless instructed. Use ascending numeric order for sets of nodes.~[[r(0,5),r(0,5)] for j in range(n+3)]~def nodes(v):§    return sorted({x for pair in v for x in pair})§def reach(v,a):§    found={a}§    for _ in nodes(v):§        found.update(y for x,y in v if x in found)§    return sorted(found)
+Transpose graph~reverse every edge~[[y,x] for x,y in v]
+Undirected expansion~insert the reverse of each non-loop immediately after it~[p for a,b in v for p in ([[a,b],[b,a]] if a!=b else [[a,b]])]
+Simple edges~remove loops and keep only the first occurrence of each distinct edge~[e for i,e in enumerate(v) if e[0]!=e[1] and e not in v[:i]]
+Two-hop paths~replace edges by all two-edge paths expressed as [start,end] in nested edge order, allowing reuse~[[a,d] for a,b in v for c,d in v if b==c]
+Order orientation~point every edge from the smaller node to the larger retaining loops~[sorted(e) for e in v]
+Cycle membership~keep edges whose destination can reach their source in zero or more steps~[[a,b] for a,b in v if a in reach(v,b)]
+Transitive closure~list each reachable [start,end] once in ascending pair order including zero-step paths~[[a,b] for a in nodes(v) for b in reach(v,a)]
+Leaf pruning~remove all edges ending at a node with no outgoing edges in the original graph~[[a,b] for a,b in v if any(x==b for x,y in v)]
+Source pruning~remove edges starting at a node with no incoming edges in the current graph in one pass~[[a,b] for a,b in v if any(y==a for x,y in v)]
+Breadcrumbs~keep the first incoming edge per destination~[e for i,e in enumerate(v) if e[1] not in [b for a,b in v[:i]]]
+Routing choice~keep one edge per source choosing its smallest target in source order ascending~[[a,min(y for x,y in v if x==a)] for a in sorted({x for x,y in v})]
+Complement graph~list every missing non-loop directed edge between existing nodes in ascending pair order~[[a,b] for a in nodes(v) for b in nodes(v) if a!=b and [a,b] not in v]
+Node contraction~merge even nodes into node zero~[[x if x%2 else 0 for x in p] for p in v]
+Discovery labels~renumber nodes from zero by order of first occurrence reading each edge left to right~[[list(dict.fromkeys(sum(v,[]))).index(x) for x in p] for p in v]
+Hub connections~append edges from a new node one greater than the maximum to every node in order, leaving empty input empty~v+[[max(nodes(v))+1,x] for x in nodes(v)]
+Reciprocal removal~remove every edge whose reverse is present, including loops~[[a,b] for a,b in v if [b,a] not in v]
+Common ancestors~list distinct pairs [a,b] with a less than b sharing a direct predecessor, sorted by pair~[list(p) for p in sorted({(b,d) for a,b in v for c,d in v if a==c and b<d})]
+Edge subdivision~split each edge via its own new node numbered successively above the current maximum~[e for i,(a,b) in enumerate(v,1) for e in ([a,max(nodes(v))+i],[max(nodes(v))+i,b])]
+Adjacency sorting~sort by source ascending then target descending~sorted(v,key=lambda e:(e[0],-e[1]))
+Component slice~keep edges whose source is reachable from the smallest node including itself~[[a,b] for a,b in v if a in reach(v,min(nodes(v)))]
+Reflexive edges~append any missing self-loops in node order~v+[[a,a] for a in nodes(v) if [a,a] not in v]
+!Degree table~list [node,incoming count,outgoing count] for each node~[[a,sum(y==a for x,y in v),sum(x==a for x,y in v)] for a in nodes(v)]
+!Reachability index~list [node,sorted reachable nodes] for each node including itself~[[a,reach(v,a)] for a in nodes(v)]
+!Start candidates~list nodes with no incoming edges~[a for a in nodes(v) if all(y!=a for x,y in v)]
+!Strong components~list sorted mutually reachable groups once each ordered by smallest member~[list(p) for p in sorted({tuple(b for b in reach(v,a) if a in reach(v,b)) for a in nodes(v)})]
+@The input data contains nonempty numeric observations. Keep full precision during calculations. Round every final numeric result with Python round to four decimal places. Preserve order unless specified.~[pick([0,1,-2,5,r(-12,12),r(-5,5)]) for j in range(n+1)]~import statistics as st, math, itertools
+Centering~subtract the arithmetic mean from each reading~[x-st.mean(v) for x in v]
+Robust baseline~subtract the median from each reading~[x-st.median(v) for x in v]
+Absolute scale~divide by the largest absolute value or leave an all-zero list unchanged~[x/(max(map(abs,v)) or 1) for x in v]
+Residual squares~square deviations from the mean~[(x-st.mean(v))**2 for x in v]
+Winsor limits~clip to the second smallest and second largest observations counting repeats, leaving fewer than three unchanged~[min(sorted(v)[-2],max(sorted(v)[1],x)) for x in v] if len(v)>2 else v
+Empirical CDF~replace each reading by the fraction at or below it~[sum(y<=x for y in v)/len(v) for x in v]
+Lag increments~subtract the preceding observation from each reading, using the first itself as the initial predecessor~[x-v[max(0,i-1)] for i,x in enumerate(v)]
+Expanding median~produce the median of each nonempty prefix~[st.median(v[:i+1]) for i in range(len(v))]
+Midranks for tied observations~replace each observation by the average of its one-based positions in sorted order~[sorted(v).index(x)+(v.count(x)+1)/2 for x in v]
+Local spread~compute the range of each value and its available immediate neighbors~[max(v[max(0,i-1):i+2])-min(v[max(0,i-1):i+2]) for i in range(len(v))]
+Decile cutoffs~calculate the nine inclusive decile boundaries by linear interpolation, repeating a singleton nine times~st.quantiles(v,n=10,method='inclusive') if len(v)>1 else v*9
+Frequency weights~replace each value by the reciprocal of its frequency~[1/v.count(x) for x in v]
+Rolling midpoint~average each observation with the next, keeping the last unchanged~[(x+v[min(len(v)-1,i+1)])/2 for i,x in enumerate(v)]
+Jackknife~replace each reading by the mean of all others, leaving a singleton unchanged~[st.mean(v[:i]+v[i+1:]) for i in range(len(v))] if len(v)>1 else v
+Relative error~divide each deviation from the median by one plus the absolute median~[(x-st.median(v))/(1+abs(st.median(v))) for x in v]
+Signed log~apply the natural logarithm of one plus magnitude with the original sign~[math.copysign(math.log1p(abs(x)),x) for x in v]
+Resample grid~insert the midpoint of every adjacent pair between its endpoints~[y for i,x in enumerate(v) for y in ([x,(x+v[i+1])/2] if i+1<len(v) else [x])]
+Mean split~move readings below the mean before all others stably~sorted(v,key=lambda x:x>=st.mean(v))
+Quartile summary~produce the minimum, lower inclusive quartile, median, upper inclusive quartile and maximum with linear interpolation~[min(v)]+st.quantiles(v,n=4,method='inclusive')+[max(v)] if len(v)>1 else v*5
+Sample standardization~subtract the mean and divide by sample standard deviation, producing zeros for constant data~[(x-st.mean(v))/st.stdev(v) for x in v] if len(set(v))>1 else [0]*len(v)
+Smoothed trend~apply exponential smoothing with equal weights, starting at the first value~list(itertools.accumulate(v,lambda a,b:(a+b)/2))
+!Outlier distances~list nonnegative distances beyond one population standard deviation from the mean, using zero inside~[max(0,abs(x-st.mean(v))-st.pstdev(v)) for x in v]
+!Distribution snapshot~give a list of mean, median and population variance~[st.mean(v),st.median(v),st.pvariance(v)]
+!Modal values~list all modes in ascending order~sorted(st.multimode(v))
+!Cumulative share~list cumulative sums of absolute readings divided by their total magnitude, using zeros if all are zero~[sum(map(abs,v[:i+1]))/(sum(map(abs,v)) or 1) for i in range(len(v))]
+@The nonempty list data is a single numeric feature in observation order. Work at full precision. At the end round each output to four decimals with Python round.~[pick([-2,0,1,r(-6,7),r(-8,8)]) for j in range(n+1)]~import math, statistics as st
+Logistic scores~convert every score x to 1 divided by one plus exp of negative x~[1/(1+math.exp(-x)) for x in v]
+Linear margin~apply the affine decision score twice the feature minus three~[2*x-3 for x in v]
+Hinge loss~compute max of zero and one minus the score for positive labels~[max(0,1-x) for x in v]
+Huber penalty~apply half the squared error for magnitude at most one and magnitude minus half otherwise~[x*x/2 if abs(x)<=1 else abs(x)-0.5 for x in v]
+Neighbor regression~replace each value with the mean of its two closest other values by absolute difference, resolving ties in input order and using fewer if necessary, keeping a singleton~[st.mean(sorted(v[:i]+v[i+1:],key=lambda y:abs(x-y))[:2]) for i,x in enumerate(v)] if len(v)>1 else v
+Tree stump~predict the mean of each group formed by nonpositive versus positive values in place~[st.mean(y for y in v if (y>0)==(x>0)) for x in v]
+Training split~keep the even-indexed observations as training data starting at zero~v[::2]
+Quadratic features~expand each scalar into a flattened triple of one, its value and its square~[y for x in v for y in (1,x,x*x)]
+Lasso shrinkage~reduce every magnitude by one to a minimum of zero, preserving sign~[math.copysign(max(0,abs(x)-1),x) for x in v]
+Running prediction~predict each item using the mean of earlier items with a zero cold start~[st.mean(v[:i]) if i else 0 for i in range(len(v))]
+Residual correction~subtract half the mean of the first two training observations from every observation, using one if necessary~[x-st.mean(v[:2])/2 for x in v]
+Confidence weights~map each value to one divided by one plus its absolute value~[1/(1+abs(x)) for x in v]
+Calibrated labels~assign one to values strictly above the median and zero to others~[int(x>st.median(v)) for x in v]
+Contrast feature~subtract the first measurement from each subsequent measurement, keeping the first unchanged~v[:1]+[x-v[0] for x in v[1:]]
+Class balance~replace each item by the sample size divided by twice its sign-class size, treating zero as nonnegative~[len(v)/(2*sum((x<0)==(y<0) for y in v)) for x in v]
+Soft voting~average each score with the smallest and largest scores, weighting all three equally~[(x+min(v)+max(v))/3 for x in v]
+Training bounds~clip each item to the range seen at even zero-based positions~[min(max(v[::2]),max(min(v[::2]),x)) for x in v]
+Model intercept~prepend a constant one to the feature vector~[1]+v
+Kernel similarity~compute exp of negative squared distance to the first example per row~[math.exp(-(x-v[0])**2) for x in v]
+Decision bins~assign class zero below minus one, two above one and one otherwise~[0 if x< -1 else 2 if x>1 else 1 for x in v]
+Sample weighting~multiply each observation by its one-based position divided by sample count~[x*(i+1)/len(v) for i,x in enumerate(v)]
+!Regression metrics~give a list containing mean absolute error, root mean squared error and maximum absolute error treating values as residuals~[st.mean(map(abs,v)),math.sqrt(st.mean(x*x for x in v)),max(map(abs,v))]
+!Nearest centers~output indices of the closest among centers minus two, zero and three in that order starting at zero and favoring the first on ties~[min(range(3),key=lambda i:abs(x-[-2,0,3][i])) for x in v]
+!Prediction intervals~flatten lower and upper limits per item using a radius of one population standard deviation~[b for x in v for b in (x-st.pstdev(v),x+st.pstdev(v))]
+!Influential examples~give zero-based indices where removal changes the mean by more than one, returning an empty list for a singleton~[i for i in range(len(v)) if len(v)>1 and abs(st.mean(v[:i]+v[i+1:])-st.mean(v))>1]
+@The input data is a nonempty vector of activations. Apply each layer to the output of the preceding layer. Keep full precision until the end then round every output to four decimals with Python round.~[r(-12,12)/2 for j in range(n+1)]~import math, itertools
+Softplus~compute the natural logarithm of one plus exp of each activation~[math.log1p(math.exp(x)) for x in v]
+Tanh layer~apply the hyperbolic tangent elementwise~list(map(math.tanh,v))
+ELU layer~leave positives unchanged and replace nonpositive scores by exp of the score minus one~[x if x>0 else math.expm1(x) for x in v]
+Softsign~divide each value by one plus its magnitude~[x/(1+abs(x)) for x in v]
+ReLU mask~produce a derivative mask of one for positive values and zero elsewhere~[int(x>0) for x in v]
+Temperature scaling~divide each logit by two and apply stable softmax across the vector~[math.exp((x-max(v))/2)/sum(math.exp((y-max(v))/2) for y in v) for x in v]
+Top two gate~keep only the two largest activations at their positions, replacing all others with zero, resolving ties left to right~[x if i in sorted(range(len(v)),key=lambda j:-v[j])[:2] else 0 for i,x in enumerate(v)]
+Residual layer~add the preceding activation to each item, using zero at the first position~[x+(v[i-1] if i else 0) for i,x in enumerate(v)]
+Causal filter~apply a causal filter using twice the current value minus the two preceding values with zero padding on the left~[2*x-sum(v[max(0,i-2):i]) for i,x in enumerate(v)]
+Stride pooling~max-pool successive nonoverlapping pairs allowing a final singleton~[max(v[i:i+2]) for i in range(0,len(v),2)]
+Upsampling~repeat every activation twice consecutively~[x for x in v for _ in range(2)]
+Deterministic dropout~set odd zero-based positions to zero and double even positions~[0 if i%2 else 2*x for i,x in enumerate(v)]
+L2 projection~divide the entire vector by its Euclidean length when that length exceeds one~[x/max(1,math.sqrt(sum(y*y for y in v))) for x in v]
+Positional bias~add the sine of each zero-based index in radians to its activation~[x+math.sin(i) for i,x in enumerate(v)]
+Quantization~round each activation to the nearest half using half-to-even rounding, clipping to the interval minus two through two~[max(-2,min(2,round(2*x)/2)) for x in v]
+Complement channel~interleave every activation with one minus itself, original first~[y for x in v for y in (x,1-x)]
+Dot attention~multiply scores by the first activation then subtract the largest resulting score from each~[x*v[0]-max(y*v[0] for y in v) for x in v]
+Skip connection~add each activation to the one at the reflected position across the vector~[a+b for a,b in zip(v,reversed(v))]
+Energy normalization~divide every squared activation by the sum of squares, using zeros for a zero vector~[x*x/(sum(y*y for y in v) or 1) for x in v]
+Momentum buffer~produce the running recurrence starting with zero and adding each activation to half the previous buffer~list(itertools.accumulate(v,lambda a,x:a/2+x,initial=0))[1:]
+Channel shuffle~move the second half before the first, leaving any odd extra in the second half before the swap~v[len(v)//2:]+v[:len(v)//2]
+!Top classes~list up to three zero-based indices in descending activation order preserving ties~sorted(range(len(v)),key=lambda i:-v[i])[:3]
+!Gradient summary~give the L1 norm, Euclidean norm and maximum absolute activation as a list~[sum(map(abs,v)),math.sqrt(sum(x*x for x in v)),max(map(abs,v))]
+!Pair scores~list products for every index pair i at most j in ascending index-pair order~[x*y for i,x in enumerate(v) for y in v[i:]]
+!Two heads~give the sum at even zero-based positions and the sum at odd positions as a pair~[sum(v[::2]),sum(v[1::2])]
+@The list data is a pre-tokenized sentence. Each instruction operates on the current token sequence. Tokens are case sensitive unless specified. Indexes start at zero.~[pick(['We','go','go','TO','to','go!','a','café','42','.',',','AI','2026','the','an']) for _ in range(n+3)]~import re; from collections import Counter
+Add boundaries~add <s> at the start and </s> at the end~['<s>']+v+['</s>']
+Pair encoding~merge successive nonoverlapping token pairs with an underscore, preserving a final singleton~['_'.join(v[i:i+2]) for i in range(0,len(v),2)]
+Unknown vocabulary~replace tokens occurring only once with <unk>~[t if v.count(t)>1 else '<unk>' for t in v]
+Casing model~use lowercase except for tokens consisting of at least two uppercase letters~[t if len(t)>1 and t.isalpha() and t.isupper() else t.lower() for t in v]
+Frequent words~discard tokens matching a, an, the or to after lowercasing~[t for t in v if t.lower() not in ('a','an','the','to')]
+Sentence cutoff~truncate after the first token ending in a period or exclamation mark, retaining the terminator~v[:next((i+1 for i,t in enumerate(v) if t.endswith(('.','!'))),len(v))]
+Mask spans~replace every third token starting at index two with <mask>~['<mask>' if i%3==2 else t for i,t in enumerate(v)]
+Character split~separate tokens into individual characters in one list~list(''.join(v))
+Punctuation tokens~retokenize each token into word runs and individual non-word non-space characters using regex~[x for t in v for x in re.findall(r'\w+|[^\w\s]',t)]
+Number embedding~replace tokens consisting only of decimal digits with <num>~['<num>' if t.isdecimal() else t for t in v]
+Stem prefix~keep the first three characters of each token~[t[:3] for t in v]
+Repetition penalty~drop immediately repeated identical tokens, retaining one per run~[t for i,t in enumerate(v) if not i or v[i-1]!=t]
+Wordpiece split~split tokens longer than two characters into their first two characters and a second token beginning with ## followed by the remainder~[s for t in v for s in ([t[:2],'##'+t[2:]] if len(t)>2 else [t])]
+Decoding history~emit only tokens previously seen in this sequence, keeping all reappearances~[t for i,t in enumerate(v) if t in v[:i]]
+Bigram features~form adjacent overlapping token pairs joined by one slash~[a+'/'+b for a,b in zip(v,v[1:])]
+Lexicon order~list distinct tokens by decreasing count then alphabetically~sorted(set(v),key=lambda t:(-v.count(t),t))
+Context trim~keep the last four tokens~v[-4:]
+Length padding~pad on the left with <pad> until the length is a multiple of four~['<pad>']*((-len(v))%4)+v
+Byte vocabulary~represent each token as lowercase hexadecimal of its UTF-8 bytes~[t.encode().hex() for t in v]
+Prefix tags~prepend the decimal token length and a colon to each token~[str(len(t))+':'+t for t in v]
+Sentence shuffle~reverse token order within each successive group of three, including the short last group~[t for i in range(0,len(v),3) for t in reversed(v[i:i+3])]
+!Prediction labels~list [token,next token] pairs ending in a final pair with <end> if any tokens exist~[[t,u] for t,u in zip(v,v[1:]+['<end>'])]
+!Occurrence offsets~list [token,all its indices] for each distinct token in first appearance order~[[t,[i for i,x in enumerate(v) if x==t]] for t in dict.fromkeys(v)]
+!Local codes~encode each token by the index of its first occurrence in the full sequence~[v.index(t) for t in v]
+!Next-token counts~list [first,second,count] for each distinct adjacent ordered pair in order of discovery~[[a,b,k] for (a,b),k in Counter(zip(v,v[1:])).items()]
+@The value data is a ranked list of passages, each a list of lowercase terms. The query is the two terms red and blue. Rankings are stable on ties. Preserve term order unless specified.~[[pick(['red','blue','sky','sea','red','tree','boat','sun']) for _ in range(r(1,6))] for _ in range(n+1)]~from collections import Counter; q={'red','blue'}
+Query expansion~insert sky after every blue and sun after every red~[[y for x in doc for y in ([x,'sky'] if x=='blue' else [x,'sun'] if x=='red' else [x])] for doc in v]
+Exact phrase~retain only passages containing consecutive red then blue~[d for d in v if ('red','blue') in zip(d,d[1:])]
+Negative filter~discard passages containing sea~[d for d in v if 'sea' not in d]
+Term counts~rank by decreasing number of query term occurrences~sorted(v,key=lambda d:-sum(t in q for t in d))
+Coverage boost~put passages containing both query terms first, then one and then neither~sorted(v,key=lambda d:-len(q.intersection(d)))
+Adjacent context~replace each passage with itself followed by up to two initial words from its successor~[d+(v[i+1][:2] if i+1<len(v) else []) for i,d in enumerate(v)]
+Snippet budget~truncate each passage to its first three terms~[d[:3] for d in v]
+First-hit excerpt~keep the first matching word and up to one neighbor on either side, using an empty passage when there is no match~[next((d[max(0,i-1):i+2] for i,t in enumerate(d) if t in q),[]) for d in v]
+Metadata tags~prefix each passage with a single token src followed immediately by its one-based rank~[['src'+str(i)]+d for i,d in enumerate(v,1)]
+Term exclusion~remove query terms from the passages while preserving empty passages~[[t for t in d if t not in q] for d in v]
+Uncommon evidence~retain only terms found in a single passage, preserving repeats~[[t for t in d if sum(t in x for x in v)==1] for d in v]
+Index pruning~drop terms appearing in more than half the passages~[[t for t in d if sum(t in x for x in v)*2<=len(v)] for d in v]
+Chunk pairs~divide each passage into nonoverlapping two-term chunks, keeping short tails and emitting chunks as separate passages~[d[i:i+2] for d in v for i in range(0,len(d),2)]
+Overlap merge~combine each nonoverlapping pair of passages into one with distinct terms in first appearance order, processing an odd singleton the same way~[list(dict.fromkeys(sum(v[i:i+2],[]))) for i in range(0,len(v),2)]
+Density rank~rank by descending fraction of terms that match the query, giving empty passages score zero~sorted(v,key=lambda d:-sum(t in q for t in d)/(len(d) or 1))
+Budget prefix~take the longest whole passage prefix that fits eight terms in total~[d for i,d in enumerate(v) if sum(map(len,v[:i+1]))<=8]
+Keyword front~move query terms to the start within each passage, keeping both groups stable~[sorted(d,key=lambda t:t not in q) for d in v]
+Extract headings~create a new leading passage from the first word of each nonempty passage, leaving original passages in place~[[d[0] for d in v if d]]+v
+Boilerplate~remove the most frequent term across all occurrences with ties broken alphabetically, leaving all-empty input unchanged~[[t for t in d if t!=min(set(sum(v,[])),key=lambda x:(-sum(v,[]).count(x),x))] for d in v]
+Rerank cost~order passages by increasing number of non-query terms~sorted(v,key=lambda d:sum(t not in q for t in d))
+Evidence extremes~alternate first, last, second, next to last and so on using each passage once~[v[i//2 if i%2==0 else -1-i//2] for i in range(len(v))]
+!Grounded snippets~list passage strings joined internally by one space and prefixed with the one-based rank in brackets and one space~['['+str(i)+'] '+' '.join(d) for i,d in enumerate(v,1)]
+!Relevant ranks~give a pair containing first one-based ranks for red and blue respectively with zero for absent terms~[next((i for i,d in enumerate(v,1) if t in d),0) for t in ('red','blue')]
+!Posting lists~list [term,one-based passage ranks containing it] for each distinct term in alphabetical order~[[t,[i for i,d in enumerate(v,1) if t in d]] for t in sorted(set(sum(v,[])))]
+!Citation map~give the sorted distinct query words supported by each passage as one list per passage~[sorted(q.intersection(d)) for d in v]
+@A proposed agent plan data contains [tool, cost] pairs. Costs are positive integers. Work offline and simulate changes to the current plan in order. Never call services.~[[pick(['read','search','write','send','check','read']),r(1,6)] for _ in range(n+2)]~import itertools
+Human review~insert a check costing one immediately before every send or write~[x for a,b in v for x in ([['check',1],[a,b]] if a in ('send','write') else [[a,b]])]
+Sandbox policy~remove calls other than read, search and check~[[a,b] for a,b in v if a in ('read','search','check')]
+Budget cutoff~keep the longest prefix costing at most twelve~[x for i,x in enumerate(v) if sum(b for a,b in v[:i+1])<=12]
+Retry allowance~insert a second copy of every search costing at least three immediately after that search~[x for x in v for _ in range(2 if x[0]=='search' and x[1]>=3 else 1)]
+Cached tools~reduce the cost of every repeated tool after its first call to one~[[a,1 if a in [x for x,y in v[:i]] else b] for i,(a,b) in enumerate(v)]
+First commit~end the plan immediately after the first write or send, keeping the entire plan if neither occurs~v[:next((i+1 for i,(a,b) in enumerate(v) if a in ('write','send')),len(v))]
+Read dependency~insert a read costing two immediately after each search~[p for a,b in v for p in ([[a,b],['read',2]] if a=='search' else [[a,b]])]
+Dry run~convert send and write into checks of unchanged cost~[['check' if a in ('send','write') else a,b] for a,b in v]
+Cost guard~replace every call costing more than four with one check costing one~[['check',1] if b>4 else [a,b] for a,b in v]
+Tool batches~merge adjacent calls to the same tool by adding costs~[[a,sum(b for _,b in group)] for a,group in itertools.groupby(v,key=lambda x:x[0])]
+Budget split~break costs into pieces of at most three on the same tool with the remainder last~[[a,min(3,b-i)] for a,b in v for i in range(0,b,3)]
+Final verification~append one check costing the number of different tools or one if empty~v+[['check',max(1,len({a for a,b in v}))]]
+Cooldown policy~drop any call using a tool present in the preceding two original calls~[[a,b] for i,(a,b) in enumerate(v) if a not in [x for x,y in v[max(0,i-2):i]]]
+Tool quotas~retain at most the first two calls per tool~[[a,b] for i,(a,b) in enumerate(v) if sum(x==a for x,y in v[:i])<2]
+Queue priority~move all checks to the beginning and all sends to the end preserving other order~sorted(v,key=lambda x:0 if x[0]=='check' else 2 if x[0]=='send' else 1)
+Audit surcharge~add one to each cost where the tool differs from the preceding tool, excluding the first call~[[a,b+int(i>0 and a!=v[i-1][0])] for i,(a,b) in enumerate(v)]
+Local alternative~convert searches to reads costing half rounded up~[['read',(b+1)//2] if a=='search' else [a,b] for a,b in v]
+Stale action~keep only the final write and final send among those two tools, retaining all other calls in place~[[a,b] for i,(a,b) in enumerate(v) if a not in ('send','write') or all(x!=a for x,y in v[i+1:])]
+Verified execution~keep send calls only if immediately preceded by a check, leaving other tools alone~[[a,b] for i,(a,b) in enumerate(v) if a!='send' or i and v[i-1][0]=='check']
+Reservation priority~sort by increasing cost, breaking ties by tool name~sorted(v,key=lambda x:(x[1],x[0]))
+Per-tool ceiling~cap search costs at two and all other costs at four~[[a,min(b,2 if a=='search' else 4)] for a,b in v]
+!Cost attribution~list [tool,total cost] sorted by tool name~[[t,sum(b for a,b in v if a==t)] for t in sorted({a for a,b in v})]
+!Trace log~list [tool,remaining budget] after each call from a starting budget of twenty, allowing debt~[[a,20-sum(y for x,y in v[:i+1])] for i,(a,b) in enumerate(v)]
+!Transition graph~list distinct adjacent tool-name pairs in first appearance order~[list(p) for p in dict.fromkeys((x[0],y[0]) for x,y in zip(v,v[1:]))]
+!Tool latency~list one-based positions of calls costing strictly more than every earlier call including the first~[i+1 for i,(a,b) in enumerate(v) if b>max((y for x,y in v[:i]),default=0)]
+@The list data contains Gregorian ISO dates as YYYY-MM-DD strings. Work in calendar days with no holidays. Preserve order and keep dates in ISO form unless specified otherwise.~[(date(2024,1,1)+timedelta(days=pick([-1,0,30,31,58,59,60,90,365,r(-700,700)]))).isoformat() for _ in range(n+1)]~from datetime import date,timedelta; from calendar import monthrange; def shift(d,n):§    return (d+timedelta(days=n)).isoformat()
+Monday anchors~move each date back to the Monday of its week~[shift(d,-d.weekday()) for d in map(date.fromisoformat,v)]
+Business deadline~move Saturdays and Sundays forward to Monday~[shift(d,7-d.weekday() if d.weekday()>=5 else 0) for d in map(date.fromisoformat,v)]
+Month close~use the final calendar date of each month~[d.replace(day=monthrange(d.year,d.month)[1]).isoformat() for d in map(date.fromisoformat,v)]
+Quarter start~replace dates with the first day of their calendar quarter~[d.replace(month=(d.month-1)//3*3+1,day=1).isoformat() for d in map(date.fromisoformat,v)]
+Leap calendar~keep dates belonging to a leap year~[d.isoformat() for d in map(date.fromisoformat,v) if monthrange(d.year,2)[1]==29]
+Annual reminder~advance each date one year clamping February 29 to February 28~[d.replace(year=d.year+1,day=min(d.day,monthrange(d.year+1,d.month)[1])).isoformat() for d in map(date.fromisoformat,v)]
+Billing advance~advance each date by one month clamping to its last valid day~[date(d.year+d.month//12,d.month%12+1,min(d.day,monthrange(d.year+d.month//12,d.month%12+1)[1])).isoformat() for d in map(date.fromisoformat,v)]
+Weekend slots~keep only Saturdays and Sundays~[x for x in v if date.fromisoformat(x).weekday()>=5]
+Roster cycle~order by weekday Monday first then by calendar date~sorted(v,key=lambda x:(date.fromisoformat(x).weekday(),x))
+First booking~keep the earliest date in each calendar month in chronological month order~[min(x for x in v if x[:7]==k) for k in sorted({x[:7] for x in v})]
+Follow-up series~replace each appointment by itself and the dates seven and fourteen days later in order~[shift(d,k) for d in map(date.fromisoformat,v) for k in (0,7,14)]
+Notice period~subtract the one-based list position in days from each date~[shift(d,-i) for i,d in enumerate(map(date.fromisoformat,v),1)]
+Fortnight bin~move each date back to the most recent date on or before it separated from 2024-01-01 by a multiple of fourteen days~[shift(d,-((d-date(2024,1,1)).days%14)) for d in map(date.fromisoformat,v)]
+Midmonth run~use the 15th for days up through the 15th and month end otherwise~[d.replace(day=15 if d.day<=15 else monthrange(d.year,d.month)[1]).isoformat() for d in map(date.fromisoformat,v)]
+Year overlay~map all months and days into leap year 2000~['2000'+x[4:] for x in v]
+Chronological scan~keep only dates strictly later than all preceding dates, including the first~[x for i,x in enumerate(v) if i==0 or x>max(v[:i])]
+Business week~emit the Monday and Friday of each containing week in that order~[shift(d,k-d.weekday()) for d in map(date.fromisoformat,v) for k in (0,4)]
+Due sequence~order by closeness to 2024-03-01 breaking ties chronologically~sorted(v,key=lambda x:(abs((date.fromisoformat(x)-date(2024,3,1)).days),x))
+Reverse month~mirror each day number within its month so the first becomes the last~[d.replace(day=monthrange(d.year,d.month)[1]+1-d.day).isoformat() for d in map(date.fromisoformat,v)]
+Days remaining~replace each date with the date that many days after January first of the same year where the count is days until December 31~[shift(date(d.year,1,1),(date(d.year,12,31)-d).days) for d in map(date.fromisoformat,v)]
+Gap midpoint~replace each overlapping adjacent pair by the earlier of its two middle days or its single middle day~[date.fromordinal((date.fromisoformat(a).toordinal()+date.fromisoformat(b).toordinal())//2).isoformat() for a,b in zip(v,v[1:])]
+!ISO week calendar~list triples of ISO week year, week number and weekday starting Monday at one~[list(date.fromisoformat(x).isocalendar()) for x in v]
+!Elapsed deltas~list signed day differences from the first date, including its zero~[(date.fromisoformat(x)-date.fromisoformat(v[0])).days for x in v]
+!Monthly volume~list pairs of YYYY-MM and count by calendar month in chronological order~[[k,sum(x[:7]==k for x in v)] for k in sorted({x[:7] for x in v})]
+!Ordinal day~give each day number within its year starting at one~[(d-date(d.year,1,1)).days+1 for d in map(date.fromisoformat,v)]
+@The input data is a sequence of integer [x,y] coordinates. Use the current drawing order and preserve repeated points unless instructed otherwise. Produce new coordinates as lists.~[[r(-6,6),r(-6,6)] for _ in range(n+2)]~import math
+Screen origin~subtract the smallest x and smallest y from their respective coordinates~[[x-min(a for a,b in v),y-min(b for a,b in v)] for x,y in v]
+Quarter rotation~rotate 90 degrees counterclockwise around the origin~[[-y,x] for x,y in v]
+Chart transpose~exchange the axes~[[y,x] for x,y in v]
+Log axis~replace y by the floor of log base two of one plus its magnitude with original sign~[[x,(1 if y>=0 else -1)*((abs(y)+1).bit_length()-1)] for x,y in v]
+Pixel grid~snap each coordinate to the nearest multiple of four rounding ties to the even multiple~[[round(x/4)*4,round(y/4)*4] for x,y in v]
+Step chart~insert the next x paired with the current y between each adjacent pair~[p for i,(x,y) in enumerate(v) for p in ([[x,y],[v[i+1][0],y]] if i+1<len(v) else [[x,y]])]
+Vertical ranges~for each distinct x in ascending order emit two points with that x at the minimum and maximum y, retaining ties twice~[[x,f(y for a,y in v if a==x)] for x in sorted({a for a,b in v}) for f in (min,max)]
+Baseline bars~precede each point with a baseline point at the same x and y zero~[p for x,y in v for p in ([x,0],[x,y])]
+Plot clipping~clamp each coordinate between minus three and three inclusive~[[max(-3,min(3,a)) for a in p] for p in v]
+Visible quadrant~keep only points where both coordinates are nonnegative~[[x,y] for x,y in v if min(x,y)>=0]
+Polyline order~sort by x then y ascending~sorted(v)
+Distance rings~order by increasing squared distance from the origin preserving ties~sorted(v,key=lambda p:p[0]**2+p[1]**2)
+Time axis~replace x by the zero-based drawing position~[[i,y] for i,(x,y) in enumerate(v)]
+Cumulative area~replace y by the sum of y values through that point~[[x,sum(b for a,b in v[:i+1])] for i,(x,y) in enumerate(v)]
+Jitter overlaps~add to each y the count of earlier points with exactly the same original coordinates~[[x,y+v[:i].count([x,y])] for i,(x,y) in enumerate(v)]
+Vector segments~replace adjacent overlapping point pairs by displacement from first to second~[[a-x,b-y] for (x,y),(a,b) in zip(v,v[1:])]
+Range rectangle~replace all points with the bounding rectangle corners starting at minimum x and minimum y, moving first toward maximum x then maximum y, keeping four corners even with ties or an empty list for no input~[[f(a for a,b in v),g(b for a,b in v)] for f,g in ((min,min),(max,min),(max,max),(min,max))] if v else []
+Highlight peaks~retain interior points whose y exceeds both neighboring values~[v[i] for i in range(1,len(v)-1) if v[i-1][1]<v[i][1]>v[i+1][1]]
+Pixel midpoint~insert the componentwise floor midpoint between adjacent points~[p for i,a in enumerate(v) for p in ([a,[(x+y)//2 for x,y in zip(a,v[i+1])]] if i+1<len(v) else [a])]
+Common center~subtract the floored mean of each axis from that coordinate~[[x-sum(a for a,b in v)//len(v),y-sum(b for a,b in v)//len(v)] for x,y in v]
+Bubble overlay~append a reflected copy across the horizontal axis in reverse drawing order~v+[[x,-y] for x,y in reversed(v)]
+!SVG vertices~write one string of x,y pairs separated by single spaces~' '.join(f'{x},{y}' for x,y in v)
+!Axis limits~give [minimum x,maximum x,minimum y,maximum y] or return an empty list for no points~[f(column) for column in zip(*v) for f in (min,max)]
+!Histogram keys~list [x,count] by increasing x~[[x,sum(a==x for a,b in v)] for x in sorted({a for a,b in v})]
+!Panel labels~give one string per point combining L for negative x or R otherwise with B for negative y or T otherwise~[('L' if x<0 else 'R')+('B' if y<0 else 'T') for x,y in v]

@@ -50,7 +50,7 @@ async function startReviews() {
             reconciled=true;
             const present=new Set(snapshot.docs.map(row=>row.id));
             const missing=Object.entries(records).filter(([id,row])=>
-                !present.has(id) && /^[1-9]\d{0,3}$/.test(id) &&
+                !present.has(id) && /^([1-9][0-9]{0,3}|1000[1-9]|100[1-9][0-9]|10[1-9][0-9]{2}|1[1-3][0-9]{3}|140[01][0-9]|1402[0-8])$/.test(id) &&
                 Number.isInteger(row?.due) && Number.isInteger(row.interval));
             for(let i=0;i<4 && missing.length;i++)void migrate(missing);
         }

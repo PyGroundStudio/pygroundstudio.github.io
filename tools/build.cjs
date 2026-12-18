@@ -37,14 +37,17 @@ for(const topic of new Set(base.map(q=>q.topic))){
 require('node:child_process').execFileSync(process.env.PYGROUND_PYTHON||'python',['tools/applied.py',path.join(dir,'curriculum')],{stdio:'inherit'});
 const applied=JSON.parse(read('curriculum/applied.json'));
 // Store repeated file paths and track labels once per topic.
+const workshops=JSON.parse(read('curriculum/workshops.json'));
 const catalog=JSON.stringify({
+    paths:workshops.map(q=>[q.topic,q.title,q.difficulty]),
+    workshopFiles:Object.fromEntries(workshops.map(q=>[q.topic,q.file])),
     topics,
     tracks:Object.fromEntries(list.map(q=>[q.topic,q.track])),
     packs:Object.fromEntries(applied.map(q=>[q.topic,q.file])),
     rows:list.map(q=>[q.id,q.topic,q.title,q.difficulty,q.number,q.canonical]),
     current:applied.map(q=>[q.topic,q.title,q.difficulty,q.number])
 });
-if(Buffer.byteLength(catalog)>550000)throw Error('Review startup catalog size');
+if(Buffer.byteLength(catalog)>800000)throw Error('Review startup catalog size');
 const manifest='catalog-'+hash(catalog)+'.json';
 write('curriculum/'+manifest,catalog);
 // Exercise the same lazy loader that runs in the published site.
@@ -53,17 +56,22 @@ async function verifyBanks(){
         expandTopicQuestions:require('../src/extra-questions.js'),pygroundRunner:{warm(){}}},
         pygroundAccount:{openProgress:async()=>null},localStorage:{getItem:()=>null},location:{hash:''},
         fetch:async file=>({ok:true,json:async()=>JSON.parse(read(file))})};
+    require('node:vm').runInNewContext(read('src/originals.js').toString(),ctx);
     require('node:vm').runInNewContext(read('src/browser.js').toString(),ctx);
     const api=ctx.window.offlineStudio, {days}=await api.data;
     for(const topic of Object.keys(topics))await api.openTopic(Number(topic));
     const active=days.slice(0,4500).filter(q=>q.canonical===q.id);
     if(active.length!==3758||new Set(active.map(q=>q.title)).size!==active.length)throw Error('Check duplicate titles');
-    if(days.length!==8640)throw Error('Missing applied topics');
-    const main=active.filter(q=>!q.title.includes(' · ')).concat(days.slice(4500));
+    if(days.length!==14028||days.filter(q=>q.retired).length!==4140)throw Error('Missing applied topics');
+    const main=active.filter(q=>!q.title.includes(' · ')).concat(days.slice(4500).filter(q=>!q.retired));
     if(main.length!==4400||new Set(main.map(q=>q.title)).size!==4400)throw Error('Check current questions');
     for(let id=1;id<=22;id++){
         const group=main.filter(q=>q.topic===id);
-        if(group.length!==200||group.some(q=>!q.sample||!q.solution))throw Error('Incomplete topic '+id);
+        if(group.length!==200||group.filter(q=>q.authored).length<1||!group.some(q=>q.workshop)||group.some(q=>!q.sample||!q.solution))throw Error('Incomplete topic '+id);
+    }
+    const fresh=main.filter(q=>q.workshop);
+    for(const field of ['task','solution']){
+        if(new Set(fresh.map(q=>q[field])).size!==4028)throw Error('Repeated '+field);
     }
     for(const [i,q] of days.slice(0,4500).entries()){
         const source=all[i];

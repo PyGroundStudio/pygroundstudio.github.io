@@ -22,6 +22,7 @@ function indexBank(questions) {
     const first = new Map();
     const catalog = questions[100]?.canonical != null;
     for (const q of questions) {
+        if(!q)continue;
         // Compiled topics can point to a daily lesson. Use the same numeric
         // key for those lessons, while the raw bank compares their bodies.
         const key = q.canonical ?? (catalog ? q.id : JSON.stringify([q.args, q.task.trim(), q.solution.trim()]));
@@ -195,14 +196,24 @@ const archivedGroups=new Map();
 function bankFor(question){
     return question?.topic ? (question.archived?archivedGroups:topicGroups).get(question.topic) : days.slice(0,100);
 }
+// Keep targeted practice separate from the core learning sequence.
+function practiceSequence(question){
+    const all=bankFor(question);
+    if(!question.topic||question.archived)return all;
+    return all.filter(q=>!!q.workshop===!!question.workshop);
+}
 function progressLabel(question){
     const bank = bankFor(question);
     return bank.filter(item=>complete(item.id)).length+" / "+bank.length+" solved";
 }
 function continuation(id){
-    const question=days[id-1], bank=bankFor(question), next=bank[bank.indexOf(question)+1];
+    const question=days[id-1], bank=practiceSequence(question), next=bank[bank.indexOf(question)+1];
     if(!question.topic && (id%7===0||id===100))return examLink(examFor('day'+id));
     if(question.topic){
+        if(question.workshop&&!question.archived){
+            return (next?'<a class="button" href="'+dayLink(next.id)+'">Next workshop →</a> ':'')+
+                '<a class="button" href="#topic/'+question.topic+'/core">Back to core challenges</a>';
+        }
         const skill=q=>q.title.split(' · ')[0];
         const first=bank.filter((q,i)=>bank.findIndex(x=>skill(x)===skill(q))===i);
         const following=first[first.findIndex(q=>skill(q)===skill(question))+1];
@@ -214,7 +225,7 @@ function continuation(id){
 }
 function toolbar(question){
     const navigation = question ? [-1,1].map(offset=>{
-        const bank=bankFor(question);
+        const bank=practiceSequence(question);
         const target=bank[bank.indexOf(question)+offset];
         if(!target || target.topic!==question.topic) return "";
         return '<a class="button" href="'+dayLink(target.id)+'" aria-label="'+(offset<0?"Previous":"Next")+' problem">'+(offset<0?"‹":"›")+'</a>';
@@ -492,11 +503,22 @@ function pathView(topic,archive=false){
         studyNavigation(topic,'topic')+'<p>'+examLink(examFor('topic'+topic))+'</p><p>'+(archive?'Earlier practice drills · <a href="#topic/'+topic+'">Return to the 200 current problems</a>':'200 problems · <a href="#archive/'+topic+'">Earlier drills and saved answers</a>')+'</p>':
         '<div class="studyLinks"><a href="#assessment">Weekly assessments and final exam →</a><a href="#labs">Math &amp; AI labs →</a></div>');
     function filter(){
+        const show=$('#kind')?.value||'all';
         const term=$("#search").value.trim().toLowerCase(),level=$("#level").value,status=$("#status").value;
-        const visible=bank.filter(d=>((d.position||d.number||d.id)+" "+d.title+" "+d.track).toLowerCase().includes(term) && (!level || difficulty(d.id)===level) && (status==="All statuses" || complete(d.id)===(status==="Solved")));
-        const problem=d=>'<a class="problem" href="'+dayLink(d.id)+'"><span>'+ (complete(d.id)?'✓':'○')+'</span><span>'+(d.position||d.number||d.id)+'. '+esc(d.title)+'</span><span class="muted">'+esc(d.track)+'</span><span class="'+difficulty(d.id).toLowerCase()+'">'+difficulty(d.id)+'</span></a>';
+        const visible=bank.filter(d=>(show==='all'||(show==='core'?!d.workshop:show==='original'?d.authored:d.workshop))&&((d.position||d.number||d.id)+" "+d.title+" "+d.track).toLowerCase().includes(term) && (!level || difficulty(d.id)===level) && (status==="All statuses" || complete(d.id)===(status==="Solved")));
+        const problem=d=>'<a class="problem" href="'+dayLink(d.id)+'"><span>'+ (complete(d.id)?'✓':'○')+'</span><span>'+(d.position||d.number||d.id)+'. '+esc(d.title)+'</span><span class="muted">'+esc(d.workshop?'Workshop':d.drill?'Archived drill':d.authored?'New challenge':d.track)+'</span><span class="'+difficulty(d.id).toLowerCase()+'">'+difficulty(d.id)+'</span></a>';
         const group=archive&&!term&&!level&&status==='All statuses';
-        $("#rows").innerHTML=(group?Array.from(families.values(),items=>problem(items[0])+(items.length>1?'<details class="prior"><summary>'+esc(items[0].title.split(' · ')[0])+' · '+(items.length-1)+' variations</summary>'+items.slice(1).map(problem).join('')+'</details>':'')).join(''):visible.map(d=>problem(d)+(!topic&&(d.id%7===0||d.id===100)?'<p>'+examLink(examFor('day'+d.id))+'</p>':'')).join('')) || 'No matching questions.';
+        $("#rows").innerHTML=(group?Array.from(families.values(),items=>problem(items[0])+(items.length>1?'<details class="prior"><summary>'+esc(items[0].title.split(' · ')[0])+' · '+(items.length-1)+' variations</summary>'+items.slice(1).map(problem).join('')+'</details>':'')).join(''):visible.map((d,i)=>(!topic&&(!i||Math.floor((visible[i-1].id-1)/10)!==Math.floor((d.id-1)/10))?stageHeading(d):"")+problem(d)+(!topic&&(d.id%7===0||d.id===100)?'<p>'+examLink(examFor('day'+d.id))+'</p>':'')).join('')) || 'No matching questions.';
+    }
+    if(topic&&!archive){
+        const count=bank.filter(q=>!q.workshop).length;
+        $('.filters').insertAdjacentHTML('beforebegin','<p>Start with the '+count+' core challenges. Then combine skills in the workshops. '+
+            '<a class="button" href="#topic/'+topic+'/core">Study the core path</a> <a class="button" href="#practice/'+(8640+topic)+'">Try the new challenge</a></p>');
+        $('.filters').insertAdjacentHTML('beforeend','<select id="kind" aria-label="Practice format"><option value="all">All formats</option><option value="core">Core challenges</option><option value="original">New challenge</option><option value="drill">Workshops</option></select>');
+        const kind=$('#kind');
+        const format=location.hash.split('/')[2];
+        if(['core','original','drill'].includes(format))kind.value=format;
+        kind.onchange=filter;
     }
     $("#search").oninput=filter;$("#status").onchange=filter;$("#level").onchange=filter;filter();
 }
@@ -595,6 +617,7 @@ async function renderRoute(){
     if(view==="project"){projectView(Number(id)||0);return}
     if(view==="topics"){topicIndex();return}
     if(view==="video" && topicGroups.has(Number(id)) && tutorials[Number(id)]){videoView(Number(id),level);return}
+    if(view==="workshop" && /^(?:[1-9][0-9]?|100)$/.test(id)){workshopView(Number(id),level);return}
     if(view==="lab" && /^[1-9]\d?$|^100$/.test(id)){labView(Number(id),level);return}
     if(view==="labs"){labsView(id);return}
     if(view==="assessment"){practicalView(id);return}
@@ -610,7 +633,7 @@ async function renderRoute(){
     if(needsGuide || (topicToLoad && (view==='theory'||!days[Number(id)-1]?.sample))){
         const target=location.hash;
         app.innerHTML=toolbar()+'<p role="status">Opening exercises…</p>';
-        try{await Promise.all([topicToLoad?window.offlineStudio.openTopic(topicToLoad):null,needsGuide||view==="theory"?window.offlineStudio.openTheory():null])}
+        try{await Promise.all([topicToLoad?window.offlineStudio.openTopic(topicToLoad,view!=="theory"&&days[Number(id)-1]?.retired?"archive":"current"):null,needsGuide||view==="theory"?window.offlineStudio.openTheory():null])}
         catch{
             if(location.hash===target){
                 app.innerHTML=toolbar()+'<p>Could not load this topic. <button id="retryTopic">Retry</button></p>';
@@ -675,7 +698,7 @@ initialData.then(async data=>{days=data.days;progress=data.progress;theory=data.
     startReviews().catch(() => { reviewSyncStatus = "Review sync unavailable"; });
     for(const d of practiceBank){
         if(!d.topic) continue;
-        d.archived=d.id<=4500&&d.title.includes(' · ');
+        d.archived=!!d.retired||d.id<=4500&&d.title.includes(' · ');
         const groups=d.archived?archivedGroups:topicGroups;
         if(!groups.has(d.topic))groups.set(d.topic,[]);
         const group=groups.get(d.topic);

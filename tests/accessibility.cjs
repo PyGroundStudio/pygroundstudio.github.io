@@ -7,7 +7,7 @@ const p=await b.newPage();p.setDefaultTimeout(10000);await p.addInitScript({path
 await p.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
 p.on('pageerror',e=>errors.push(e.message));
 p.on('console',m=>{if(m.type()==='error'&&/policy|blocked/i.test(m.text()))errors.push(m.text().slice(0,145))})
-const pages=['#home','#path','#day/1','#day/64','#topics','#topic/1','#practice/4501','#theory/1','#video/1','#reviews','#assessment','#assessment/day7','#lab/1/debug','#labs','#labs/65','#labs/digits','#labs/model','#projects','#project','#backup','account.html','reset-password.html'];
+const pages=['#home','#path','#day/1','#day/64','#workshop/1/repair','#workshop/2/build','#workshop/10/build','#workshop/55/repair','#workshop/100/repair','#practice/8752','#practice/10001','#practice/11483','#practice/14028','#practice/8641','#labs/ledger','#labs/forecast','#labs/tickets','#topics','#topic/1','#practice/4501','#theory/1','#video/1','#reviews','#assessment','#assessment/day7','#lab/1/debug','#labs','#labs/65','#labs/digits','#labs/model','#projects','#project','#backup','account.html','reset-password.html'];
 for(const width of [1366,360]){
  await p.setViewportSize({width,height:830});
  for(let path of pages){

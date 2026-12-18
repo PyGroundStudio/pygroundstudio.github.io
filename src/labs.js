@@ -24,7 +24,85 @@ const mathLabs = [
 [81,'TF-IDF weighting','Documents containing term',1,100,1,10,'Among 100 documents, a term appears in df of them. Its smoothed inverse document frequency is 1 + ln(101/(1+df)). Multiply by a within-document frequency of 0.3.','Logarithms compress large ratios. Increasing document frequency lowers the score without making it negative. Use only the training corpus to fit these weights, then reuse them for incoming queries.','What is IDF when every document contains the term?', 'One. The logarithm of one is zero.',x=>{const idf=1+Math.log(101/(1+x));return {IDF:idf,'TF-IDF':.3*idf}}], 
 [84,'Ranking quality','Rank of sole relevant hit',1,10,1,3,'With only one relevant document at rank r, reciprocal rank is 1/r. A top-three hit counts only whether the document appears in the first three.','Discounted gain values early results more. With one binary relevant item the ideal gain is one and normalized gain is 1/log₂(r+1). Reciprocal rank ignores every relevant item after the first. Choose the metric to match the search task.','At what rank does a top-three hit become zero?', 'Rank four, even though reciprocal rank remains 0.25.',r=>({'Reciprocal rank':1/r,'Hit at 3':Number(r<=3),'Discounted gain':1/Math.log2(r+1)})]
 ];
+// A complete demonstration precedes a related, independently checked task.
+const guidedProjects = [
+    ['ledger','Reconcile a sales ledger',
+     'A café exports one row per line item. A blank price means nobody recorded the amount. A zero means a free sample. Compare the count of recorded values with the number of rows.',
+     'First run the sample. Then replace the calculation in totals. Group by shop, add recorded amounts and leave out shops with no recorded sales. Keep a shop with a recorded zero. Return a plain dictionary.',
+`import pandas as pd
+from io import StringIO
+
+csv = """shop,amount
+north,10
+south,0
+north,5
+east,
+"""
+sales = pd.read_csv(StringIO(csv))
+print(sales.groupby("shop")["amount"].count())
+
+def totals(frame):
+    # Start by dropping missing amounts. Then group the remaining rows.
+    return frame.groupby("shop")["amount"].count().to_dict()
+
+print(totals(sales))`,
+'Counting observations cannot distinguish two low sales from two large sales. Use dropna(subset=["amount"]) before grouping, then sum the amount column. A free sample is a valid observation.',
+`examples = [
+    (["A","A","B","C"], [4,6,0,None], {"A":10,"B":0}),
+    (["B","A","A"], [-1,None,3], {"B":-1,"A":3}),
+    (["A"],[None],{})
+]
+for shops, amounts, expected in examples:
+    table = pd.DataFrame({"shop": shops, "amount": amounts})
+    actual = totals(table)
+    assert actual == expected, f"Expected {expected}, got {actual}"
+print("Ledger checks passed")`,
+'return frame.dropna(subset=["amount"]).groupby("shop")["amount"].sum().to_dict()'],
+    ['forecast','Forecast the next delivery',
+     'Daily deliveries grow at a roughly steady rate. A training set contains past days. Future counts are for measuring error, so the prediction function never receives them.',
+     'Run the constant forecast. Then fit LinearRegression using past day numbers as a single feature. Return a one-dimensional NumPy array of predictions for future days. Compare the mean absolute error before and after.',
+`import numpy as np
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error
+
+def forecast(days, counts, future):
+    # reshape(-1, 1) turns one list of days into a table with one column.
+    return np.full(len(future), np.mean(counts))
+
+predicted = forecast([1,2,3,4], [7,9,11,13], [5,6])
+print("Forecast", predicted)
+print("Mean absolute error", mean_absolute_error([15,17], predicted))`,
+'The baseline ignores day numbers. Use np.array(days).reshape(-1, 1) in fit, and reshape the future days the same way for predict. A perfect fit here is a property of the example, not a guarantee for real deliveries.',
+`for x,y,q,want in [([1,2,3],[2,4,6],[4,5],[8,10]), ([0,2,4],[8,6,4],[5],[3]), ([1,2,3],[7,7,7],[4,6],[7,7])]:
+    got = forecast(x,y,q)
+    assert isinstance(got,np.ndarray) and got.shape == (len(q),) and np.allclose(got,want), f"Expected {want}, got {got}"
+print("Forecast checks passed")`,
+'model = LinearRegression().fit(np.array(days).reshape(-1, 1), counts)\n    return model.predict(np.array(future).reshape(-1, 1))'],
+    ['tickets','Route a support ticket',
+     'A support queue needs a matching help article. A text vector represents each article by its words. A dot product between normalized vectors measures shared vocabulary.',
+     'Run the starter with a query that shares no words. Fix match to return None when no article has a positive score and otherwise return the zero-based index of the best article. Keep the first match on ties.',
+`from sklearn.feature_extraction.text import TfidfVectorizer
+
+def match(articles, query):
+    vectorizer = TfidfVectorizer()
+    documents = vectorizer.fit_transform(articles)
+    request = vectorizer.transform([query])
+    scores = (documents @ request.T).toarray().ravel()
+    print("Scores", scores)
+    return int(scores.argmax())
+
+articles = ["reset account password", "change delivery address"]
+print("Article", match(articles, "lost keys"))`,
+'argmax returns an index even if every score is zero. Inspect scores.max() before using the winning index. An unrelated article is a worse answer than abstaining.',
+`docs = ["lost ticket","book delivery","lost ticket"]
+for query,want in [("ticket",0),("delivery",1),("weather",None),("",None)]:
+    got = match(docs,query)
+    assert got == want, f"Expected {want}, got {got}"
+print("Routing checks passed")`,
+'return int(scores.argmax()) if scores.max() > 0 else None']
+];
 const datasetLabs=[
+    ...guidedProjects,
     ['digits','Handwritten digit reader','Train a classifier on 1,797 real handwritten digit images. Each 8 × 8 image is represented by 64 pixel intensities. Hold out 20% with a fixed seed. Inspect the predicted digit, then compare accuracy with always guessing zero.','Change the number of neighbors from 3 to 7 and compare held-out accuracy. Keep the split fixed so only one variable changes.',`from sklearn.datasets import load_digits
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.model_selection import train_test_split
@@ -122,8 +200,10 @@ function mathView([day,title,label,min,max,step,initial,lesson,advanced,question
     $('#resetMath').onclick=()=>{control.value=initial;render()};
     render();window.scrollTo(0,0);
 }
-function datasetView([id,title,about,task,code]){
+function datasetView([id,title,about,task,code,hint,checks,answer]){
     app.innerHTML=labShell('<h1>'+esc(title)+'</h1><p>'+esc(about)+'</p><p>'+esc(task)+'</p><section class="experiment"><p>The science runtime loads on the first run. Edits stay on this device.</p><label>Project code<textarea spellcheck="false" id="dataCode" rows="19" maxlength="24000"></textarea></label><div class="studyLinks"><button id="dataRun">Run project</button><button id="dataReset">Restore starter</button></div><pre role="status" id="dataResult">Shift + Enter runs your program.</pre></section>');
+    if(checks)$('#dataRun').insertAdjacentHTML('afterend','<button id="checkStage">Check my changes</button>');
+    if(checks)$('#dataResult').insertAdjacentHTML('afterend','<details><summary>Hint</summary><p>'+esc(hint)+'</p></details><details><summary>Show the replacement for the return line</summary><pre>'+esc(answer)+'</pre></details>');
     const editor=$('#dataCode'),button=$('#dataRun'),status=$('#dataResult'),key='pyground-dataset-'+(window.offlineStudio.account?.uid||'guest')+'-'+id;
     editor.value=code;
     try{editor.value=localStorage.getItem(key)??code}catch{}
@@ -132,14 +212,19 @@ function datasetView([id,title,about,task,code]){
     window.pygroundEditor?.attach(editor);
     $('#dataReset').onclick=()=>{if(confirm('Replace this draft with the supplied example?')){editor.value=code;window.pygroundEditor?.refresh(editor);editor.oninput()}};
     editor.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.shiftKey){e.preventDefault();button.click()}});
-    button.onclick=async()=>{
+    const verify=$('#checkStage');
+    async function execute(grading){
+        const submitted=editor.value;
         button.disabled=true;
+        if(verify)verify.disabled=true;
         status.textContent='Preparing science packages and running your project…';
         try{
-            const [row]=await window.pygroundScienceRunner.run({day:1,cases:[],code:editor.value});
-            status.textContent=row.output||row.error||'No output. Try print().';
-        }catch(err){status.textContent=err.message}finally{button.disabled=false}
-    };
+            const [row]=await window.pygroundScienceRunner.run({day:1,cases:[],code:submitted+(grading?"\n"+checks:"")});
+            status.textContent=editor.value!==submitted?'Code changed. Run again.':row.error||row.output||'No output. Try print().';
+        }catch(err){status.textContent=err.message}finally{button.disabled=false;if(verify)verify.disabled=false}
+    }
+    button.onclick=()=>execute(false);
+    if(verify)verify.onclick=()=>execute(true);
     window.scrollTo(0,0);
 }
 function modelView(){
