@@ -53,7 +53,10 @@ def compile_topic(topic,lines,needed,plan,all_signatures):
     singles=[apply(i,samples) for i in range(len(steps))]
     def rounded(values):
         if topic in (15,16,17):
-            return [[round(x,4) for x in row] for row in values]
+            # Different math libraries can leave a tiny residual on either side
+            # of zero. Normalize signed zero after rounding, before hashing.
+            return [[0.0 if isinstance(y,float) and y==0 else y
+                     for y in (round(x,4) for x in row)] for row in values]
         return values
     def fingerprint(values):
         return digest(rounded(values))
