@@ -280,11 +280,17 @@ body .accountPanel #back{width:100%}
   body .curriculumToggle:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:24px;font-size:14px}
   .curriculumToggle::before{content:"";width:14px;height:2px;background:currentColor;box-shadow:0 5px,0 -5px}
   .curriculumToggle[aria-expanded=true]::before{box-shadow:none}
-  body .curriculumToggle+nav{white-space:normal;grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));max-width:none;width:100%;gap:7px}
+  body .curriculumToggle+nav{white-space:normal;grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:none;width:100%;gap:7px}
   body .curriculumToggle[aria-expanded=false]+nav{display:contents}
   body .curriculumToggle[aria-expanded=false]+nav a:not(:last-child){display:none}
   body .fieldHeader nav a:not([hidden]){padding-inline:8px;border-radius:13px;min-height:44px}
   body .fieldHeader nav a:last-child:not([hidden]){position:absolute;right:0;top:16px;width:100px;border-radius:24px;padding-inline:5px}
+}
+@media(min-width:1024px) and (max-width:1120px){
+  body .curriculumToggle+nav{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+@media(min-width:741px) and (max-width:860px){
+  body .heroActions a:is(.startLesson,.seePath):not([hidden]){flex:1 1 100%;max-width:100%}
 }
 @media(max-width:370px){
   body .fieldHeader:has(.curriculumToggle){grid-template-columns:1fr auto 72px;gap:5px}
@@ -302,6 +308,14 @@ body .accountPanel #back{width:100%}
   body .fieldHeader nav a:not([hidden]){justify-content:flex-start;padding-inline:14px;border-radius:13px}
   body .heroActions a:is(.startLesson,.seePath):not([hidden]){flex:1 1 auto;padding-inline:13px;font-size:15px}
   body .tabs button:not([hidden]){padding-inline:9px}
+}
+@media(max-width:380px){
+  body .toolbar .topnav:has([aria-label]){display:flex;flex-wrap:nowrap;width:100%;align-items:stretch}
+  body .toolbar .topnav:has([aria-label]) a.button:not([aria-label]):not([hidden]){
+    white-space:normal;flex:1 1 0;min-width:0;line-height:1.15;padding:4px 2px;
+  }
+  body .toolbar .topnav > a:last-child{white-space:nowrap}
+  body .fieldHeader nav a:not(:last-child):not([hidden]){padding-inline:4px;gap:4px;height:100%;font-size:13px}
 }
 @media(forced-colors:active){
   body :is(button,.button,.topnav>a:last-child,.fieldHeader nav a,.seePath,.guideHeading>a,.studyLinks a,.studyLevels a,a.muted):not([hidden]){border:1px solid ButtonText}
