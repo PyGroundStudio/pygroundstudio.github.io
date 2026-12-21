@@ -306,6 +306,8 @@ function loadCases(day,size=20000){
     }
     function pythonValue(value){
         if(Array.isArray(value))return '['+value.map(pythonValue).join(', ')+']';
+        if(typeof value==='boolean')return value?'True':'False';
+        if(value && typeof value==='object')return '{'+Object.entries(value).map(([k,v])=>JSON.stringify(k)+': '+pythonValue(v)).join(', ')+'}';
         return value===null?'None':JSON.stringify(value);
     }
     const opening=new Map();
@@ -318,10 +320,10 @@ function loadCases(day,size=20000){
             if(!pack)return;
             if(pack.questions.length!==entries.length||pack.inputs.length!==50)throw Error('Missing questions');
             entries.forEach((target,i)=>{
-                const {outputs,example,...row}=pack.questions[i];
-                if(row.id!==target.id||row.title!==target.title||outputs.length!==50)throw Error('Mismatched exercise');
-                const cases=outputs.map((expected,k)=>({args:[pack.inputs[k]],expected}));
-                const sample={...cases[example],call:'solve('+pythonValue(pack.inputs[example])+')',expected_text:pythonValue(outputs[example])};
+                const {outputs,example,inputs=pack.inputs,...row}=pack.questions[i];
+                if(row.id!==target.id||row.title!==target.title||inputs.length!==50||outputs.length!==50)throw Error('Mismatched exercise');
+                const cases=outputs.map((expected,k)=>({args:[inputs[k]],expected}));
+                const sample={...cases[example],call:'solve('+pythonValue(inputs[example])+')',expected_text:pythonValue(outputs[example])};
                 Object.assign(target,row,{cases,sample,caseCount:cases.length});
             });
         })().catch(err=>{opening.delete(cache);throw err}));
@@ -349,9 +351,18 @@ function loadCases(day,size=20000){
     }
     async function curriculum() {
         const [daily, bank] = await Promise.all(["lessons.json", manifest || "topics.json"].map(load));
+        if(bank.fragments){
+            const title=(parts,separator)=>parts.map(n=>bank.fragments[n]).join(separator);
+            bank.rows=bank.rows.map(([topic,level,number,canonical,...parts],i)=>
+                [i+101,topic,title(parts,' · '),bank.levels[level],number,canonical]);
+            bank.paths=bank.paths.map(([topic,level,...parts])=>[topic,title(parts,' → '),bank.levels[level]]);
+            bank.current=bank.current.map(([topic,level,number,...parts])=>
+                [topic,title(parts,' — '),bank.levels[level],number]);
+        }
         if(bank.rows){
             bank.list=bank.rows.map(([id,topic,title,difficulty,number,canonical])=>({id,topic,title,difficulty,number,canonical,track:bank.tracks[topic]}));
-            bank.workshops=bank.paths.map(([topic,title,difficulty],i)=>({id:10001+i,topic,title,difficulty,file:bank.workshopFiles[topic]}));
+            const standalone=new Set(bank.standalone||[]);
+            bank.workshops=bank.paths.map(([topic,title,difficulty],i)=>({id:10001+i,standalone:standalone.has(10001+i),topic,title,difficulty,file:bank.workshopFiles[topic]}));
             bank.applied=bank.current.map(([topic,title,difficulty,number],i)=>({id:4501+i,topic,title,difficulty,number,file:bank.packs[topic]}));
         }
         files=bank.topics;
@@ -398,9 +409,20 @@ function loadCases(day,size=20000){
     const saved = {};
     const data = curriculum();
     const warmEditor = () => {
-        if (/^#(day|practice|theory|project|assessment|lab)\//.test(location.hash)) window.pygroundRunner.warm();
+        const editorRoute=/^#(day|practice|theory|project|assessment|lab|workshop)\//.test(location.hash);
+        const selecting=!window.navigator?.connection?.saveData && /^#(path$|topic\/|reviews$)/.test(location.hash);
+        if(editorRoute||selecting)window.pygroundRunner.warm();
     };
     window.addEventListener("hashchange", warmEditor);
+    // Start while a learner is choosing a lesson, keeping a first visit lightweight.
+    if(window.document?.addEventListener){
+        const anticipate=event=>{
+            if(window.navigator?.connection?.saveData)return;
+            const link=event.target.closest?.('a[href^="#day/"],a[href^="#practice/"],a[href^="#workshop/"]');
+            if(link && !window.pygroundRunner.isReady)window.pygroundRunner.warm();
+        };
+        for(const type of ['pointerdown','focusin','pointerover'])window.document.addEventListener(type,anticipate);
+    }
     warmEditor();
     async function save(day, code, completed=false) {
         const record = {code, completed: !!(saved[day] || completed)};

@@ -6,8 +6,15 @@ const p=window.programs, folder=process.argv[2];
 const topics=require('../curriculum/topics.json'), seen=new Set(), sizes=Array(23).fill(0);
 function emit(q){
     const source=p.answer(q),starter=p.start(q);
+    if(q.standalone){
+        const view=p.view({...q,sample:{...q.sample,call:'solve(data)'}});
+        assert.equal(p.answer(view),source,'Solution panel mismatch '+q.id);
+        assert.equal(p.start(view),starter,'Starter mismatch '+q.id);
+        assert.equal(view.task,q.task,'Prompt changed '+q.id);
+        assert.ok(!p.legacy(source),'Reference triggers legacy execution '+q.id);
+    }
     if(q.topic)sizes[q.topic]++;
-    console.log(JSON.stringify({id:q.id,args:q.args,starter,source,
+    console.log(JSON.stringify({id:q.id,standalone:!!q.standalone,args:q.args,starter,source,
         good:q.id===1?source:p.wrap(q,source),blank:q.id===1?starter:p.wrap(q,starter),
         cases:q.cases,sample:q.sample || q.cases[0]}));
 }
@@ -25,8 +32,17 @@ const index=JSON.parse(fs.readFileSync(folder+'/workshops.json'));
 for(const file of new Set(index.map(q=>q.file))){
     const pack=JSON.parse(fs.readFileSync(folder+'/'+file));
     for(const q of pack.questions){
-        assert.equal(new Set(pack.inputs.map(x=>JSON.stringify(x))).size,50);
-        const cases=q.outputs.map((expected,k)=>({args:[pack.inputs[k]],expected}));
+        const inputs=q.inputs??pack.inputs;
+        assert.equal(new Set(inputs.map(x=>JSON.stringify(x))).size,50);
+        const cases=q.outputs.map((expected,k)=>({args:[inputs[k]],expected}));
+        if(q.standalone){
+            assert.ok(q.inputs && !q.actions);
+            emit({...q,cases,sample:cases[q.example]});
+            continue;
+        }
+        const probe=q.diagnosis;
+        assert.ok(probe && probe.case!==q.example && q.actions[probe.skipped]);
+        assert.notDeepEqual(probe.incomplete,cases[probe.case].expected);
         emit({...q,cases,sample:cases[q.example]});
     }
 }

@@ -517,19 +517,21 @@ function pathView(topic,archive=false){
     function filter(){
         const show=$('#kind')?.value||'all';
         const term=$("#search").value.trim().toLowerCase(),level=$("#level").value,status=$("#status").value;
-        const visible=bank.filter(d=>(show==='all'||(show==='core'?!d.workshop:show==='original'?d.authored:d.workshop))&&((d.position||d.number||d.id)+" "+d.title+" "+d.track).toLowerCase().includes(term) && (!level || difficulty(d.id)===level) && (status==="All statuses" || complete(d.id)===(status==="Solved")));
-        const problem=d=>'<a class="problem" href="'+dayLink(d.id)+'"><span>'+ (complete(d.id)?'✓':'○')+'</span><span>'+(d.position||d.number||d.id)+'. '+esc(d.title)+'</span><span class="muted">'+esc(d.workshop?'Workshop':d.drill?'Archived drill':d.authored?'New challenge':d.track)+'</span><span class="'+difficulty(d.id).toLowerCase()+'">'+difficulty(d.id)+'</span></a>';
+        const visible=bank.filter(d=>(show==='all'||(show==='core'?!d.workshop:show==='original'?d.authored:show==='standalone'?d.standalone:show==='single'?d.workshop&&!d.standalone&&!d.title.includes(' → '):show==='pair'?d.workshop&&d.title.includes(' → '):d.workshop))&&((d.position||d.number||d.id)+" "+d.title+" "+d.track).toLowerCase().includes(term) && (!level || difficulty(d.id)===level) && (status==="All statuses" || complete(d.id)===(status==="Solved")));
+        const problem=d=>'<a class="problem" href="'+dayLink(d.id)+'"><span>'+ (complete(d.id)?'✓':'○')+'</span><span>'+(d.position||d.number||d.id)+'. '+esc(d.title)+'</span><span class="muted">'+esc(d.standalone?'Standalone':d.workshop?'Workshop':d.drill?'Archived drill':d.authored?'New challenge':d.track)+'</span><span class="'+difficulty(d.id).toLowerCase()+'">'+difficulty(d.id)+'</span></a>';
         const group=archive&&!term&&!level&&status==='All statuses';
         $("#rows").innerHTML=(group?Array.from(families.values(),items=>problem(items[0])+(items.length>1?'<details class="prior"><summary>'+esc(items[0].title.split(' · ')[0])+' · '+(items.length-1)+' variations</summary>'+items.slice(1).map(problem).join('')+'</details>':'')).join(''):visible.map((d,i)=>(!topic&&(!i||Math.floor((visible[i-1].id-1)/10)!==Math.floor((d.id-1)/10))?stageHeading(d):"")+problem(d)+(!topic&&(d.id%7===0||d.id===100)?'<p>'+examLink(examFor('day'+d.id))+'</p>':'')).join('')) || 'No matching questions.';
     }
     if(topic&&!archive){
         const count=bank.filter(q=>!q.workshop).length;
-        $('.filters').insertAdjacentHTML('beforebegin','<p>Start with the '+count+' core challenges. Then combine skills in the workshops.</p><p class="studyLinks">'+
+        const standalone=bank.filter(q=>q.standalone).length;
+        const singles=bank.filter(q=>q.workshop&&!q.standalone&&!q.title.includes(' → ')).length;
+        $('.filters').insertAdjacentHTML('beforebegin','<p>Start with the '+count+' core challenges. Learn '+singles+' operations individually.'+(standalone?' Try '+standalone+' standalone problems.':'')+'</p><p class="studyLinks">'+
             '<a class="button" href="#topic/'+topic+'/core">Study the core path</a> <a class="button" href="#practice/'+(8640+topic)+'">Try the new challenge</a></p>');
-        $('.filters').insertAdjacentHTML('beforeend','<select id="kind" aria-label="Practice format"><option value="all">All formats</option><option value="core">Core challenges</option><option value="original">New challenge</option><option value="drill">Workshops</option></select>');
+        $('.filters').insertAdjacentHTML('beforeend','<select id="kind" aria-label="Practice format"><option value="all">All formats</option><option value="core">Core challenges</option><option value="original">New challenge</option><option value="single">Single operations</option>'+(standalone?'<option value="standalone">Standalone problems</option>':'')+(bank.length>count+singles+standalone?'<option value="pair">Combined practice</option>':'')+'<option value="drill">All workshops</option></select>');
         const kind=$('#kind');
         const format=location.hash.split('/')[2];
-        if(['core','original','drill'].includes(format))kind.value=format;
+        if(['core','original','drill','single','pair'].includes(format))kind.value=format;
         kind.onchange=filter;
     }
     $("#search").oninput=filter;$("#status").onchange=filter;$("#level").onchange=filter;filter();
@@ -542,7 +544,7 @@ function lesson(d){
     const sample=d.sample;
     const account=window.offlineStudio?.account;
     const tabs=(items)=>'<div class="tabs">'+items.map(([id,text],i)=>'<button id="'+id+'" class="'+(i?'':'active')+'">'+text+'</button>').join('')+'</div>';
-    app.innerHTML=toolbar(d)+'<div class="layout"><section class="box">'+tabs([['desc','▤ &nbsp;Description'],['hint','Hint'],['solution','Solution']])+'<div class="body"><h1>'+(d.position||d.number||d.id)+'. '+esc(d.title)+'</h1><div class="tags"><span class="pill '+difficulty(d.id).toLowerCase()+'">'+difficulty(d.id)+'</span><span class="pill">'+esc(d.track)+'</span><span class="ok" id="daystatus">'+(complete(d.id)?'✓ Solved':'')+'</span></div>'+activityPanel()+'<div id="brief"></div></div></section><div class="right"><section class="box"><div class="bar"><b>&lt;/&gt;</b> &nbsp;Code</div><div class="lang">Python 3</div><div class="editing"><div aria-hidden="true" class="gutter"></div><textarea wrap="off" spellcheck="false" maxlength="32000" aria-label="Python code editor"></textarea></div><div class="saved" id="saved">Python 3</div></section><section class="box">'+tabs([['case','☑ &nbsp;Testcase'],['result','Test Result']])+'<div class="bottom"><div id="test"><strong>Case 1</strong><label>Input<input id="args" class="field"></label><label>Expected output<input id="expected" class="field"></label></div><div class="results" role="status" hidden></div></div></section></div></div>';
+    app.innerHTML=toolbar(d)+'<div class="layout"><section class="box">'+tabs([['desc','▤ &nbsp;Description'],['hint','Hint'],['solution','Solution']])+'<div class="body"><h1>'+(d.position||d.number||d.id)+'. '+esc(d.title)+'</h1><div class="tags"><span class="pill '+difficulty(d.id).toLowerCase()+'">'+difficulty(d.id)+'</span><span class="pill">'+esc(d.track)+'</span><span class="ok" id="daystatus">'+(complete(d.id)?'✓ Solved':'')+'</span></div>'+activityPanel()+'<div class="lessonJumps"></div><div id="brief"></div></div></section><div class="right"><section class="box"><div class="bar"><b>&lt;/&gt;</b> &nbsp;Code</div><div class="lang">Python 3</div><div class="editing"><div aria-hidden="true" class="gutter"></div><textarea wrap="off" spellcheck="false" maxlength="32000" aria-label="Python code editor"></textarea></div><div class="saved" id="saved">Python 3</div></section><section class="box">'+tabs([['case','☑ &nbsp;Testcase'],['result','Test Result']])+'<div class="bottom"><div id="test"><strong>Case 1</strong><label>Input<input id="args" class="field"></label><label>Expected output<input id="expected" class="field"></label></div><div class="results" role="status" hidden></div></div></section></div></div>';
     if(account){
         const status=document.createElement("span");
         status.id="cloudStatus";
@@ -571,7 +573,22 @@ function lesson(d){
     $("#args").oninput=capture;$("#expected").oninput=capture;
     function consoleTab(id){select(["case","result"],id);$("#test").hidden=id!=="case";$(".results").hidden=id!=="result"}
     consoleTab("case");$("#case").onclick=()=>consoleTab("case");$("#result").onclick=()=>consoleTab("result");
-    const editor=$("textarea");editor.value=draftFor(d);previousProgram(d,editor);
+    const editor=$("textarea");
+    const jumps=document.querySelector('.lessonJumps');
+    // Use buttons instead of fragment navigation because hashes are app routes.
+    jumps.innerHTML='<button type="button">Jump to challenge</button><button type="button">Go to code</button>';
+    jumps.children[0].onclick=()=>{
+        document.querySelector('.tabs button').click();
+        const target=Array.from(document.querySelectorAll('#brief h3')).find(h=>h.textContent==='Your challenge')||document.getElementById('brief');
+        target.tabIndex=-1;
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'start'});
+    };
+    jumps.children[1].onclick=()=>{
+        editor.focus({preventScroll:true});
+        editor.scrollIntoView({block:'center'});
+    };
+    editor.value=draftFor(d);previousProgram(d,editor);
     function gutter(){$(".gutter").textContent=editor.value.split("\n").map((_,i)=>i+1).join("\n");$(".gutter").scrollTop=editor.scrollTop}
     gutter();editor.onscroll=()=>{$(".gutter").scrollTop=editor.scrollTop};
     editor.oninput=()=>{delete editor.dataset.remote;gutter();progress[d.id] ||= {};progress[d.id].code=editor.value;pending.set(d.id,editor.value);saveLabel(d.id,"Saving…");clearTimeout(saveTimer);saveTimer=setTimeout(flush,350)};

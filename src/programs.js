@@ -32,13 +32,16 @@
         const source=d.solution.trimEnd();
         const lines=source.split('\n');
         const final=lines.pop();
-        if(/^return /.test(final) && (d.id===19 || !lines.some(line=>/^\s*return\b/.test(line)))){
+        // Standalone programs have one generated final expression. Inner
+        // functions keep their own returns without an extra wrapper.
+        if(!d.requiresFunction && /^return /.test(final) && (d.standalone || d.id===19 || !lines.some(line=>/^\s*return\b/.test(line)))){
             return [...lines,'print('+final.slice(7)+')'].join('\n');
         }
         // Some advanced question references use early exits or nested helper functions.
         return 'def calculate('+d.args+'):\n'+source.split('\n').map(s=>'    '+s).join('\n')+'\n\nprint(calculate('+d.args+'))';
     }
     function start(d){
+        if(d.standalone && d.starter)return d.starter;
         if(d.id===1)return '# Change the message inside the quotes.\nprint("Hi!")\n';
         if(d.id===2)return '# PyGround supplies name. Add a greeting to the output.\nprint(name)\n';
         if(d.id===19)return '# Convert one reading, then print the list of converted values.\ndef fahrenheit(c):\n    pass\n\n';
@@ -51,8 +54,9 @@
         if(d.id===1)return d;
         const sample=d.sample??d.cases[0];
         return {id:d.id,args:d.args,topic:d.topic,title:d.title,solution:d.solution,
+            standalone:d.standalone,requiresFunction:d.requiresFunction,starter:d.starter,
             lesson:notes[d.id]||d.lesson.replace(/\bReturn\b/g,'Print').replace(/\breturn\b/g,'print'),
-            task:(d.id===19?'Define fahrenheit(c). ':'')+d.task.replace(/\bReturn\b/g,'Print').replace(/\breturn\b/g,'print'),
+            task:d.standalone?d.task:(d.id===19?'Define fahrenheit(c). ':'')+d.task.replace(/\bReturn\b/g,'Print').replace(/\breturn\b/g,'print'),
             sample:{...sample,call:display(d,sample.call)}};
     }
     function wrap(d,code){

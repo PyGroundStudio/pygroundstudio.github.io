@@ -39,7 +39,7 @@ jobs:
       - run: python tests/programs.py
   mutations:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -51,11 +51,14 @@ jobs:
       - name: Verify active exercises against incorrect solutions
         run: |
           python tools/applied.py "$RUNNER_TEMP"
+          python tests/standalone.py "$RUNNER_TEMP" "$RUNNER_TEMP/replacements.csv"
           python tests/mutations.py "$RUNNER_TEMP" "$RUNNER_TEMP/mutations.json"
       - uses: actions/upload-artifact@v4
         with:
           name: grading-evidence
-          path: ${{ runner.temp }}/mutations.json
+          path: |
+            ${{ runner.temp }}/mutations.json
+            ${{ runner.temp }}/replacements.csv
   deploy:
     if: github.repository == 'PyGroundStudio/pygroundstudio.github.io' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [verify, scripts, mutations]

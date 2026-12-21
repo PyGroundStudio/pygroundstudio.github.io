@@ -114,9 +114,15 @@ def compile_topic(topic,lines,needed,plan,all_signatures):
             assert accept(path,values) and fingerprint(values)==expected,(topic,path)
             add(path,values)
         assert len(results)==needed
-    return desc,setup,samples,steps,results
+    return desc,setup,samples,steps,results,[rounded(group) for group in singles]
 
 def compile_bank(folder,select=False):
+    if __package__:
+        from .standalone import compile_replacements
+    else:
+        from standalone import compile_replacements
+    emitted=set()
+    replaced=0
     definitions=(HERE/'workshops.txt').read_text(encoding='utf8').strip().split('\n@')
     pinned=None if select else PIN.read_text(encoding='utf8').splitlines()
     catalog=[]
@@ -126,7 +132,7 @@ def compile_bank(folder,select=False):
         lines=definition.strip().lstrip('@').splitlines()
         count=COUNTS[topic-1]
         plan=None if select else [json.loads(line) for line in pinned[len(catalog):len(catalog)+count]]
-        desc,setup,samples,steps,results=compile_topic(topic,lines,count,plan,signatures)
+        desc,setup,samples,steps,results,singles=compile_topic(topic,lines,count,plan,signatures)
         questions=[]
         for path,values in results:
             ledger.append(dump([path,digest(values)]))
@@ -149,8 +155,26 @@ def compile_bank(folder,select=False):
             else:
                 level='Hard' if length>145 or (advanced and (steps[path[-1]][3] or length>110)) else 'Easy' if not advanced and length<=65 else 'Medium'
             qid=10001+len(catalog)
-            questions.append(dict(id=qid,topic=topic,title=title,task=task,context=desc,actions=actions,lesson=hint,solution='\n'.join(code),difficulty=level,example=example,outputs=values,args='data'))
+            # Give each exercise a counterexample beyond the demonstration.
+            # Compare a plausible incomplete pipeline against the final result.
+            skip = (qid % 2) if len(path)==2 else 0
+            partial = singles[path[1-skip]] if len(path)==2 else samples
+            choices = [n for n,v in enumerate(values) if n!=example and v!=partial[n]]
+            witness = min(choices,key=lambda n:len(dump([samples[n],values[n],partial[n]])))
+            diagnosis = dict(case=witness, incomplete=partial[witness], skipped=skip)
+            questions.append(dict(id=qid,topic=topic,title=title,task=task,context=desc,actions=actions,lesson=hint,diagnosis=diagnosis,solution='\n'.join(code),difficulty=level,example=example,outputs=values,args='data'))
             catalog.append(dict(id=qid,topic=topic,title=title,difficulty=level))
+        start=len(catalog)-count
+        for index,item in enumerate(compile_replacements(topic,10026+start),25):
+            if index>=count or len(results[index][0])!=2 or questions[index]['id']!=item['id']:
+                raise ValueError(('Unexpected replacement slot',item['id']))
+            questions[index]=item
+            catalog[start+index].update(title=item['title'],difficulty=item['difficulty'],standalone=True)
+            replaced+=1
+        for q in questions:
+            key=digest(q['outputs'])
+            if key in emitted: raise ValueError(('Duplicate output series',q['id']))
+            emitted.add(key)
         body=dict(inputs=samples,questions=questions)
         file=f'applied-{topic+100}-{digest(body)[:16]}.json'
         (folder/file).write_text(dump(body),encoding='utf8')
@@ -161,6 +185,7 @@ def compile_bank(folder,select=False):
     if not select:
         assert len(ledger)==len(signatures)==4028 and ledger==pinned
     (folder/'workshops.json').write_text(dump(catalog),encoding='utf8')
+    print(replaced,'standalone problems,',3478-replaced,'combined drills remaining')
     print('Workshop bank',len(catalog),len(signatures),'distinct results',flush=True)
 
 if __name__=='__main__':

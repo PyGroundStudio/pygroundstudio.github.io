@@ -320,3 +320,42 @@ body .accountPanel #back{width:100%}
 @media(forced-colors:active){
   body :is(button,.button,.topnav>a:last-child,.fieldHeader nav a,.seePath,.guideHeading>a,.studyLinks a,.studyLevels a,a.muted):not([hidden]){border:1px solid ButtonText}
 }
+.lessonJumps {display:none}
+.guidedLesson details, .preparation .prior {margin:12px 0}
+.guidedLesson summary {cursor:pointer;color:#18594b;font-weight:600}
+body .quiz {min-width:0}
+body .quiz button {white-space:normal;overflow-wrap:anywhere;margin:4px 0}
+@media(max-width:820px),(pointer:coarse){
+  .lessonJumps{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+  .lessonJumps button{flex:1 1 auto}
+  body .layout :is(button,summary,select,input:not([type=checkbox]),a[href]):not([hidden]):not(.pythonCompletions *),
+  body .toolbar a[href], body .fieldHome :is(.wordmark,a[href]):not([hidden]){min-height:44px}
+  body .layout a[href]:not([hidden]),body .toolbar #progressCount a,.fieldHeader .wordmark{
+    display:inline-flex;align-items:center;max-width:100%;overflow-wrap:anywhere
+  }
+  body .layout .studyLinks{row-gap:8px}
+  body .toolbar .topnav .button[aria-label]:not([hidden]),body .toolbar .topnav .homeBrand{min-width:44px}
+  body .toolbar .topnav{align-items:center}
+  body .fieldHome .fieldHeader a:not([hidden]){min-height:44px}
+}
+@media(min-width:360px) and (max-width:420px){
+  body .toolbar .topnav:has(.button[aria-label]) a.button:not([aria-label]):not([hidden]){
+    white-space:normal;flex:1 1 0;min-width:0;line-height:1.15;padding:4px 2px;min-height:44px
+  }
+}
+@media(max-width:359px){
+  body .toolbar .topnav:has(.button[aria-label]){
+    display:grid;grid-template-columns:44px 1fr 1fr;gap:6px;width:100%
+  }
+  body .toolbar .topnav:has(.button[aria-label]) a.button[aria-label]{width:100%}
+  body .toolbar .topnav a.button:not([hidden]){height:100%}
+  body .toolbar .topnav:has(.button[aria-label]) a:last-child{grid-column:3}
+  body .layout .tabs{flex-wrap:wrap}
+}
+@media(max-width:820px),(pointer:coarse){
+  body :is(.skipMain,.problem,.filters input,.filters select,.accountPanel input){min-height:44px}
+  body :is(.layout,.toolbar,.library,.fieldHome) :is(button,summary,a[href]):not([hidden]):not(.pythonCompletions *){min-width:44px}
+  body .library a[href]:not([hidden]):not(.problem):not(.topicCard):not(.button):not(.studyLevels a){
+    display:inline-flex;align-items:center;min-height:44px;max-width:100%;overflow-wrap:anywhere
+  }
+}

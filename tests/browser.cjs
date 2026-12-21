@@ -90,9 +90,21 @@ const path = require('node:path');
         await page.getByRole('textbox',{name:'Python code editor',exact:true}).fill('print((max(0, minutes-15)+59)//60*30)');
         await page.locator('#submit').click();
         await page.getByText('Accepted · 50 / 50 passed',{exact:true}).waitFor();
-        for(const id of [10001,11483,14028]){
+        const workshops=JSON.parse(fs.readFileSync(path.join(generated,'workshops.json'),'utf8'));
+        const replacements=workshops.filter(q=>q.standalone);
+        for(const topic of new Set(replacements.map(q=>q.topic))){
+            await page.goto(base+'#topic/'+topic);
+            await page.locator('#kind').selectOption('standalone');
+            assert.equal(await page.locator('#rows .problem').count(),replacements.filter(q=>q.topic===topic).length);
+            const hasPairs=workshops.some(q=>q.topic===topic&&q.title.includes(' → '));
+            assert.equal(await page.locator('#kind option[value=pair]').count(),Number(hasPairs));
+        }
+        const checkAll=process.env.PYGROUND_ALL_REPLACEMENTS==='1';
+        const selected=checkAll?replacements:replacements.filter((q,i,a)=>q.topic!==a[i-1]?.topic||q.topic!==a[i+1]?.topic);
+        for(const id of new Set([...selected.map(q=>q.id),10001,11483,14028])){
             await page.goto(base+'#practice/'+id);
-            await page.locator('#brief').filter({hasText:'PyGround supplies data'}).waitFor();
+            const standalone=workshops.find(q=>q.id===id).standalone;
+            await page.locator('#brief').filter({hasText:standalone?'data = ':'PyGround supplies data'}).waitFor();
             await page.getByRole('button',{name:'Solution',exact:true}).click();
             await page.getByRole('button',{name:'Reveal full solution'}).click();
             await page.getByRole('textbox',{name:'Python code editor',exact:true}).fill(await page.locator('#brief pre').innerText());

@@ -43,7 +43,11 @@ def candidates(q):
             pos = code.rfind('\nprint(')
             if pos >= 0:
                 yield label, code[:pos]+'\nv = '+mutation+code[pos:]
-    for j,name in enumerate(map(str.strip,q['args'].split(','))):
+    # Standalone inputs can have invariants (sorted endpoints, positive divisors).
+    # Exercise stale input without introducing invalid or nonterminating programs.
+    if q.get('standalone'):
+        yield 'reuse first input', 'data = '+repr(q['cases'][0]['args'][0])+'\n'+code
+    for j,name in enumerate([] if q.get('standalone') else map(str.strip,q['args'].split(','))):
         value=q['sample']['args'][j]
         if isinstance(value,(str,list)):
             for label, suffix in [('skip last','[:-1]'),('skip first','[1:]'),('reverse','[::-1]'),('first only','[:1]')]:
@@ -57,6 +61,25 @@ def candidates(q):
                        ('length instead of result','len(str(value))'),('truth instead of value','bool(value)'),
                        ('drop sign','abs(value)'),('off by one','value+1')]:
         yield label, 'emit_result = print\ndef print(value):\n    emit_result('+expr+')\n'+code
+
+misconceptions = {i:(old,new) for i,old,new in map(json.loads,(root/'tests/misconceptions.txt').read_text(encoding='utf8').splitlines())}
+assert set(misconceptions)==set(range(1,101))
+
+def semantic_check(q):
+    old,new = misconceptions[q['id']]
+    assert old in q['source'], q['id']
+    code = q['source'].replace(old,new,1)
+    mutant = q['good'].replace(json.dumps(q['source'],ensure_ascii=False),json.dumps(code,ensure_ascii=False)) if q['id']!=1 else code
+    assert mutant!=q['good']
+    compile(mutant,'misconception','exec')
+    for i,case in enumerate(q['cases']):
+        row=run(q,mutant,case)
+        if 'error' not in row and not row['passed']:
+            tally['daily misconception rejected']+=1
+            return ['misconception',i]
+    issues.append([q['id'],'misconception survived',old,new])
+    print('Survived',q['id'],old,new,flush=True)
+    return ['survived',None]
 
 def inspect(q):
     cases=q['cases']
@@ -93,6 +116,8 @@ def inspect(q):
             break
     if len(killed)!=3 or (qid>1 and not different):
         issues.append([qid,len(killed),bool(different)])
+    if qid<=100:
+        killed.append(semantic_check(q))
     report.append([qid,killed])
 
 child=subprocess.Popen(['node','tests/active.cjs',sys.argv[1]],cwd=root,stdout=subprocess.PIPE,text=True,encoding='utf8')
@@ -106,3 +131,4 @@ if len(sys.argv)>2:
     pathlib.Path(sys.argv[2]).write_text(json.dumps(dict(tally=tally,issues=issues,checks=report)),encoding='utf8')
 print('Graded',len(report),'tasks.',tally)
 assert not issues,issues[:40]
+assert tally['daily misconception rejected']==100
