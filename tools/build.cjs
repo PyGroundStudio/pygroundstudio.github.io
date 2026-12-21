@@ -38,16 +38,27 @@ require('node:child_process').execFileSync(process.env.PYGROUND_PYTHON||'python'
 const applied=JSON.parse(read('curriculum/applied.json'));
 // Store repeated file paths and track labels once per topic.
 const workshops=JSON.parse(read('curriculum/workshops.json'));
+// Encode repeated title fragments once. Preserve ordering, IDs and canonical links.
+const fragments=new Map();
+function pack(title,delimiter){
+    return title.split(delimiter).map(part=>{
+        if(!fragments.has(part))fragments.set(part,fragments.size);
+        return fragments.get(part);
+    });
+}
+const levels=['Easy','Medium','Hard'];
 const catalog=JSON.stringify({
-    paths:workshops.map(q=>[q.topic,q.title,q.difficulty]),
+    standalone:workshops.filter(q=>q.standalone).map(q=>q.id),
+    paths:workshops.map(q=>[q.topic,levels.indexOf(q.difficulty),...pack(q.title," → ")]),
     workshopFiles:Object.fromEntries(workshops.map(q=>[q.topic,q.file])),
     topics,
     tracks:Object.fromEntries(list.map(q=>[q.topic,q.track])),
     packs:Object.fromEntries(applied.map(q=>[q.topic,q.file])),
-    rows:list.map(q=>[q.id,q.topic,q.title,q.difficulty,q.number,q.canonical]),
-    current:applied.map(q=>[q.topic,q.title,q.difficulty,q.number])
+    rows:list.map(q=>[q.topic,levels.indexOf(q.difficulty),q.number,q.canonical,...pack(q.title," · ")]),
+    current:applied.map(q=>[q.topic,levels.indexOf(q.difficulty),q.number,...pack(q.title," — ")]),
+    fragments:[...fragments.keys()],levels
 });
-if(Buffer.byteLength(catalog)>800000)throw Error('Review startup catalog size');
+if(Buffer.byteLength(catalog)>=500000)throw Error('Review startup catalog size');
 const manifest='catalog-'+hash(catalog)+'.json';
 write('curriculum/'+manifest,catalog);
 // Exercise the same lazy loader that runs in the published site.
@@ -60,6 +71,11 @@ async function verifyBanks(){
     require('node:vm').runInNewContext(read('src/browser.js').toString(),ctx);
     const api=ctx.window.offlineStudio, {days}=await api.data;
     for(const topic of Object.keys(topics))await api.openTopic(Number(topic));
+    for(const entry of [...list,...applied,...workshops]){
+        const loaded=days[entry.id-1];
+        if(!loaded || !loaded.difficulty || loaded.difficulty!==entry.difficulty ||
+            loaded.topic!==entry.topic || loaded.title!==entry.title)throw Error('Bad catalog row '+entry.id);
+    }
     const active=days.slice(0,4500).filter(q=>q.canonical===q.id);
     if(active.length!==3758||new Set(active.map(q=>q.title)).size!==active.length)throw Error('Check duplicate titles');
     if(days.length!==14028||days.filter(q=>q.retired).length!==4140)throw Error('Missing applied topics');
@@ -70,6 +86,20 @@ async function verifyBanks(){
         if(group.length!==200||group.filter(q=>q.authored).length<1||!group.some(q=>q.workshop)||group.some(q=>!q.sample||!q.solution))throw Error('Incomplete topic '+id);
     }
     const fresh=main.filter(q=>q.workshop);
+    // Parse actual sample text with Python so a JavaScript-only value cannot
+    // silently make it into the worked examples.
+    const examples=fresh.filter(q=>q.standalone).map(q=>[q.id,q.sample]);
+    if(examples.length){
+        require('node:child_process').execFileSync(process.env.PYGROUND_PYTHON||'python',['-c',`
+import ast,json,sys
+for qid,s in json.load(sys.stdin.buffer):
+    call=s['call']
+    assert call.startswith('solve(') and call.endswith(')'),qid
+    for text,value in [(call[6:-1],s['args'][0]),(s['expected_text'],s['expected'])]:
+        assert json.dumps(ast.literal_eval(text),sort_keys=True)==json.dumps(value,sort_keys=True),qid
+print('Python sample literals verified')
+`],{input:JSON.stringify(examples),stdio:['pipe','inherit','inherit']});
+    }
     for(const field of ['task','solution']){
         if(new Set(fresh.map(q=>q[field])).size!==4028)throw Error('Repeated '+field);
     }

@@ -3,6 +3,7 @@ const days=require('../curriculum/lessons.json'), theory=require('../curriculum/
 const context={days,theory,esc:String,complete:()=>false,JSON,Object};
 vm.createContext(context);
 context.window={};
+vm.runInContext(fs.readFileSync('src/guided-lessons.js','utf8'),context);
 vm.runInContext(fs.readFileSync('src/labs.js','utf8'),context);
 const charts=vm.runInContext('mathLabs',context);
 assert.equal(charts.length,23);
@@ -33,12 +34,27 @@ for(const id of Object.keys(extras))assert.ok(extraPreparation[id]);
 for(let id=10;id<=100;id+=10)assert.ok(projectNotes[id]);
 assert.doesNotMatch(context.projects[0][0], /\b(def|while|import)\b/);
 const programs=context.window.programs;
+const {guidedLessons,readiness,repairs,dailyPitfalls}=vm.runInContext('({guidedLessons,readiness,repairs,dailyPitfalls})',context);
+assert.equal(Object.keys(guidedLessons).length,90);
+assert.equal(new Set(Object.values(guidedLessons).flat()).size,270);
+for(const [day,[prior,title,explanation,prompt,right,wrong,reason]] of Object.entries(readiness)){
+    assert.ok(prior>0 && prior<Number(day) && title && explanation && prompt && reason && right!==wrong);
+    assert.equal(context.readinessReading(+day).match(/data-quiz="true"/g).length,1);
+}
+for(const day of [55,59,61,62,64,65,70,78,79])assert.ok(readiness[day]);
 for(const d of days){
     const l=context.workshopDay(d.id);
     const [prior,title,lesson]=dayPreparation[d.id-1];
     assert.ok(title && lesson && prior.every(i=>Number.isInteger(i)&&i>=1&&i<d.id));
     const html=context.lessonReading(programs.view(d));
     assert.ok(html.startsWith(context.prepareReading(d.id)));
+    if(d.id>10){
+        const parts=[...guidedLessons[d.id],lesson,dailyPitfalls[d.id-1],repairs[d.id-11][2]];
+        assert.ok(parts.join(' ').trim().split(/\s+/).length>=150,'Missing instruction on day '+d.id);
+        for(const part of parts)assert.ok(html.includes(part),d.id);
+        assert.ok(html.indexOf('Trace the answer')<html.indexOf('Run worked example'));
+        assert.ok(!context.prepareReading(d.id,false).includes('data-quiz'));
+    }
     const text=html.replace(/<details.*?<\/details>/gs, " ").replace(/<[^>]*>/g,' ');
     assert.ok(text.trim().split(/\s+/).length>=200,'Reading length on day '+d.id);
     assert.ok(!text.replace('mean undefined','').includes('undefined'));

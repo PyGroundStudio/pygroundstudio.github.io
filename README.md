@@ -10,11 +10,11 @@ Learn Python through small programs, feedback and projects. Start with a single 
 4. Press **Shift+Enter** to run Python. Press **Escape**, then **Tab** to leave the editor.
 5. Use **Assessments** to find unfinished stages and **Reviews** to revisit mistakes.
 
-The topic index has 22 guides. Use **Core challenges** for a shorter route. **Workshops** start with one operation and then ask you to combine two. Each topic contains 200 questions. Previous practice links still open in the archive. Sign in to sync workshop drafts and results across devices.
+The topic index has 22 guides with 200 entries each. Choose **Core challenges** for a shorter route. Choose **Standalone problems** to practise new problems with their own examples and test cases. This build has 260 retained core problems, 112 additional challenges, 550 single-operation workshops and 3,478 standalone problems. See the [replacement review](docs/replacements.md) for coverage and test instructions.
 
 ## Keep your work
 
-Sign in to sync supported exercise drafts and progress. As a guest, use **Backup** before switching browsers. Workshops and data projects store code on this device. Avoid entering sensitive data. Use a private window on a shared computer.
+Sign in to sync supported exercise drafts and progress. For guest work, open [Backups](https://pygroundstudio.github.io/#backup) before switching browsers. Signed-in learners can use **Account → Backups**. Daily repair exercises and data projects keep drafts on this device. Avoid entering sensitive data. Use a private window on a shared computer.
 
 ## Run on your computer
 

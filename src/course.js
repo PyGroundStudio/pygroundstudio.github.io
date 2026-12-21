@@ -308,12 +308,12 @@ const dailyPitfalls = [
     "Dropping failed calls from the duration hides real waiting time. Count every call and use the success flag only for the failure total.",
     "Counting only successful searches lets failed lookups escape the budget. Every inspected step consumes one unit, including misses and stop instructions.",
 ];
-function prepareReading(id) {
+function prepareReading(id,showWarmup=true) {
     const [prior,title,explanation,code,output] = dayPreparation[id-1];
     const links = prior.map(n=>'<a href="#day/'+n+'">Day '+n+' · '+esc(days[n-1].title)+'</a>');
     return '<section class="preparation"><h3>'+esc(title)+'</h3>'+
         (links.length?'<p>Review if needed · '+links.join(' · ')+'</p>':'')+
-        '<p>'+esc(explanation)+'</p><pre>'+esc(code)+'</pre><p>Output</p><pre>'+esc(output)+'</pre><p><strong>Common mistake</strong> · '+esc(dailyPitfalls[id-1])+'</p></section>';
+        (showWarmup?readinessReading(id):'')+guidedReading(id)+'<p>'+esc(explanation)+'</p><pre>'+esc(code)+'</pre><p>Output</p><pre>'+esc(output)+'</pre><p><strong>Common mistake</strong> · '+esc(dailyPitfalls[id-1])+'</p></section>';
 }
 
 const extraPreparation = {
@@ -408,20 +408,28 @@ function lessonInfo(d,tab,brief){
         const hints=[esc(d.lesson),
             esc(outline)+'<pre>'+esc(sample.call+' → '+sample.expected_text)+'</pre>',
             '<pre>'+esc(partial)+'</pre><p>Complete the missing expression. Check the type of the expected result before submitting.</p>'];
-        brief.innerHTML=(d.topic?'':prepareReading(d.id))+'<h3>Hint 1 · Nudge</h3><p>'+hints[0]+'</p><button>Show outline</button>';
+        brief.innerHTML=(d.topic?'':prepareReading(d.id,false))+'<h3>Hint 1 · Nudge</h3><p>'+hints[0]+'</p><button data-outline>Show outline</button>';
         let i=1;
-        const btn=brief.querySelector('button');
+        const btn=brief.querySelector('[data-outline]');
         btn.onclick=()=>{btn.insertAdjacentHTML('beforebegin','<h3>Hint '+(i+1)+(i===1?' · Outline':' · Near solution')+'</h3>'+hints[i++]);if(i===3)btn.remove();else btn.textContent='Show near solution'};
         return;
     }
     const source=days[d.id-1];
-    if(source.workshop){
+    if(source.workshop&&!source.standalone){
+        const toPython=v=>Array.isArray(v)?'['+v.map(toPython).join(', ')+']':
+            v===true?'True':v===false?'False':v===null?'None':JSON.stringify(v);
+        const probe=source.diagnosis;
+        const witness=probe && source.cases[probe.case];
+        const detective=witness?'<section class="prior"><h3>Investigate a failed test</h3><p>Another program receives this input.</p><pre>'+esc(toPython(witness.args[0]))+
+            '</pre><p>It prints</p><pre>'+esc(toPython(probe.incomplete))+'</pre><p>Which instruction did it skip? Predict what the corrected program prints.</p>'+
+            '<details><summary>Compare the two programs</summary><p>The program skipped instruction '+(probe.skipped+1)+', “'+esc(source.actions[probe.skipped])+'”.</p>'+
+            '<p>Correct result</p><pre>'+esc(toPython(witness.expected))+'</pre></details></section>':'';
         brief.innerHTML='<h3>Your challenge</h3><p>'+esc(source.context)+'</p><ol>'+
             source.actions.map(a=>'<li>'+esc(a[0].toUpperCase()+a.slice(1))+'.</li>').join('')+
             '</ol><p>Print the final result. PyGround supplies <code>data</code> for every case.</p>'+
             '<h3>Worked example</h3><pre>'+esc(sample.call)+'</pre>'+
             (source.actions.length>1?'<details><summary>Check the intermediate result</summary><p>'+esc(source.lesson)+'</p></details>':'')+
-            '<p>Expected output</p><pre>'+esc(sample.expected_text)+'</pre><p>'+examLink(examFor('topic'+d.topic))+'</p>';
+            '<p>Expected output</p><pre>'+esc(sample.expected_text)+'</pre>'+detective+'<p>'+examLink(examFor('topic'+d.topic))+'</p>';
         return;
     }
     if(d.topic && source.trace){
