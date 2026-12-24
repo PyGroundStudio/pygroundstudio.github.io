@@ -143,7 +143,15 @@ def compile_bank(folder,select=False):
                 code.append('v = '+steps[i][2])
             code.append('return [round(x,4) for x in v]' if topic in (15,16,17) else 'return v')
             actions=[steps[i][1] for i in path]
-            task=desc+' '+actions[0][0].upper()+actions[0][1:]+'.'+(' Then '+actions[1]+'.' if len(path)>1 else '')+' Print the final result.'
+            qid=10001+len(catalog)
+            context={
+                12242:'The list data contains [arrival, duration] jobs. Group them without scheduling a worker.',
+                13313:'The passages in data are already ranked. Each passage is a list of lowercase terms. Keep both passage order and term order.',
+                13685:'The list data contains YYYY-MM-DD strings. Use the first date as day zero.'
+            }.get(qid,desc)
+            task=context+' '+actions[0][0].upper()+actions[0][1:]+'.'+(' Then '+actions[1]+'.' if len(path)>1 else '')
+            if 'print ' not in actions[0].lower():
+                task+=' Print the final result.'
             stage=steps[path[0]]
             example=next((n for n in (3,4,5,6,7,8,1) if values[n] and stage[-1](samples[n])!=samples[n]),4)
             hint=('Work through the first instruction on the example. Its intermediate result should be '+repr(stage[-1](samples[example]))+'. Apply the next instruction to that result.' if len(path)>1 else 'For a second check, try '+repr(samples[1])+'. Compare your result with '+repr(values[1])+'.')
@@ -154,7 +162,6 @@ def compile_bank(folder,select=False):
                 level='Hard' if length>135 else 'Medium' if advanced or length>75 else 'Easy'
             else:
                 level='Hard' if length>145 or (advanced and (steps[path[-1]][3] or length>110)) else 'Easy' if not advanced and length<=65 else 'Medium'
-            qid=10001+len(catalog)
             # Give each exercise a counterexample beyond the demonstration.
             # Compare a plausible incomplete pipeline against the final result.
             skip = (qid % 2) if len(path)==2 else 0
@@ -162,7 +169,7 @@ def compile_bank(folder,select=False):
             choices = [n for n,v in enumerate(values) if n!=example and v!=partial[n]]
             witness = min(choices,key=lambda n:len(dump([samples[n],values[n],partial[n]])))
             diagnosis = dict(case=witness, incomplete=partial[witness], skipped=skip)
-            questions.append(dict(id=qid,topic=topic,title=title,task=task,context=desc,actions=actions,lesson=hint,diagnosis=diagnosis,solution='\n'.join(code),difficulty=level,example=example,outputs=values,args='data'))
+            questions.append(dict(id=qid,topic=topic,title=title,task=task,context=context,actions=actions,lesson=hint,diagnosis=diagnosis,solution='\n'.join(code),difficulty=level,example=example,outputs=values,args='data'))
             catalog.append(dict(id=qid,topic=topic,title=title,difficulty=level))
         start=len(catalog)-count
         for index,item in enumerate(compile_replacements(topic,10026+start),25):

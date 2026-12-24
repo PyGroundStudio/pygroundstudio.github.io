@@ -395,6 +395,15 @@ function contrastHint(d){
     return 'Change '+changed.map(s=>s.trim()).join(', ')+' and compare the result with the original example. Predict this case first: '+
         d.args+' = '+example.args.map(value).join(', ')+' → '+value(example.expected);
 }
+function exerciseFormat(source){
+    if(!source?.topic || source.retired)return '';
+    const {inputs,output}=window.programs.contract(source);
+    const technique=source.topic===9?'Try the SQL technique requested in the exercise. The grader checks the printed rows or value, so a different method can also pass.':
+        'PyGround checks the printed result. When a question asks for a particular technique, practise it and compare your approach with the solution. A passing score alone does not verify the technique.';
+    return '<div class="exercise-format"><p><strong>PyGround supplies</strong> '+esc(inputs.join(', '))+'</p>'+
+        '<p><strong>Print one value</strong> ('+esc(output)+')</p>'+
+        '<details><summary>Only the output is graded</summary><p>'+esc(technique)+'</p></details></div>';
+}
 function lessonInfo(d,tab,brief){
     const sample=d.sample, code=codeFor(d);
     if(tab==='solution'){
@@ -426,7 +435,7 @@ function lessonInfo(d,tab,brief){
             '<p>Correct result</p><pre>'+esc(toPython(witness.expected))+'</pre></details></section>':'';
         brief.innerHTML='<h3>Your challenge</h3><p>'+esc(source.context)+'</p><ol>'+
             source.actions.map(a=>'<li>'+esc(a[0].toUpperCase()+a.slice(1))+'.</li>').join('')+
-            '</ol><p>Print the final result. PyGround supplies <code>data</code> for every case.</p>'+
+            '</ol>'+exerciseFormat(source)+
             '<h3>Worked example</h3><pre>'+esc(sample.call)+'</pre>'+
             (source.actions.length>1?'<details><summary>Check the intermediate result</summary><p>'+esc(source.lesson)+'</p></details>':'')+
             '<p>Expected output</p><pre>'+esc(sample.expected_text)+'</pre>'+detective+'<p>'+examLink(examFor('topic'+d.topic))+'</p>';
@@ -441,7 +450,7 @@ function lessonInfo(d,tab,brief){
         return;
     }
     brief.innerHTML=(d.topic?'<p>'+esc(d.lesson)+'</p><p>'+examLink(examFor('topic'+d.topic))+'</p>':lessonReading(d))+
-        '<h3>Your challenge</h3><p>'+esc(d.task)+'</p><h3>Example 1</h3><pre>'+esc('Input: '+sample.call+'\nOutput: '+sample.expected_text)+'</pre>';
+        '<h3>Your challenge</h3><p>'+esc(d.task)+'</p>'+exerciseFormat(source)+'<h3>Example 1</h3><pre>'+esc('Input: '+sample.call+'\nOutput: '+sample.expected_text)+'</pre>';
     const demo=brief.querySelector('[data-demo]');
     if(demo)demo.onclick=async()=>{
         const result=brief.querySelector('[data-demo-result]');
