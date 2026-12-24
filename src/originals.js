@@ -13,7 +13,7 @@ function originalTasks() {
         tasks.push({id,canonical:id,topic,number,authored:true,title,difficulty,args,lesson,task,solution,cases,sample,caseCount:cases.length});
     }
     add(1,'Easy','Pay for started hours','minutes',
-        'The first 15 minutes are free. Subtract them first, then charge 30 rupees for each started 60-minute block of the remaining time. A stay of 75 minutes costs 30 rupees and 76 costs 60. Print the fee for a nonnegative whole number of minutes.',
+        'The first 15 minutes of parking are free. Subtract them first, then charge 30 rupees for each started 60-minute block of the remaining time. A stay of 75 minutes costs 30 rupees and 76 costs 60. Print the fee for a nonnegative whole number of minutes.',
         'Sketch the free interval and the first paid interval. A single minute over either boundary starts another block. Adding 59 before dividing by 60 rounds a positive minute count up.',
         'paid = max(0, minutes - 15)\nreturn ((paid + 59) // 60) * 30',
         n=>{const m=[0,1,14,15,16,74,75,76][n]??(n*11);return [[m],30*Math.ceil(Math.max(0,m-15)/60)]});
