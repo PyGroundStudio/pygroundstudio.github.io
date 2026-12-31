@@ -5,7 +5,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,6 +24,10 @@ jobs:
       - run: node --check src/learning.js && node --check src/app.js && node --check src/python-runner.js
       - run: npm install --no-save playwright@1.56.1
       - run: npx playwright install --with-deps chromium
+      - name: Check grading isolation in fresh Chromium guest sessions
+        run: |
+          python tools/applied.py "$RUNNER_TEMP"
+          node tests/isolation.cjs "$RUNNER_TEMP"
       - run: node tests/browser.cjs
   scripts:
     runs-on: ubuntu-24.04

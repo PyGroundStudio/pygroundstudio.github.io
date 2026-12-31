@@ -3,30 +3,67 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
-test('workers are reused, jobs are serialized and failures recover', async () => {
-    const instances = [];
+function fixture(){
+    const instances=[];
     class Worker {
-        constructor(url) { this.url=url; instances.push(this); queueMicrotask(()=>this.onmessage({data:{ready:true}})); }
-        terminate() { this.terminated=true; }
-        postMessage(payload) {
-            assert.equal(this.busy,undefined);
-            this.busy=true;
-            queueMicrotask(()=>{delete this.busy; this.onmessage({data:payload.fail?{error:'test failure'}:{results:[payload.value]}});});
+        constructor(url){
+            this.url=url;instances.push(this);
+            queueMicrotask(()=>this.onmessage({data:{ready:true}}));
+        }
+        terminate(){this.terminated=true}
+        postMessage(request){
+            assert.deepEqual(request.cases.map(c=>c.args),[[]]);
+            assert.ok(!Object.hasOwn(request.cases[0],'expected'));
+            assert.ok(!Object.hasOwn(request,'python_sample'));
+            this.request=request;
+            const {id,code}=request;
+            const results=[{call:'No input',value:code,actual:String(code)}];
+            const deliver=data=>this.onmessage({data});
+            queueMicrotask(()=>{
+                deliver({id:id-1,results:[{passed:true}]});
+                if(code==='hang')return;
+                if(code==='invalid')return deliver({id,results:[]});
+                if(code==='forged')return deliver({id,results:[{...results[0],passed:true}]});
+                if(code==='error')return deliver({id,error:'test failure'});
+                deliver({id,results});
+                deliver({id,results:[]});
+            });
         }
     }
-    const context = {window:{},Worker,setTimeout,clearTimeout};
-    vm.runInNewContext(fs.readFileSync('src/python-runner.js','utf8'),context);
+    const context={window:{},Worker,setTimeout,clearTimeout,structuredClone};
+    const src=fs.readFileSync('src/python-runner.js','utf8');
+    vm.runInNewContext(src.replace('45000,5000','45000,100'),context);
     const runner=context.window.pygroundRunner;
-    assert.equal(instances.length,1,'ordinary Python starts before the first Run');
-    assert.equal(runner.isReady,false);
-    assert.deepEqual(await Promise.all([runner.run({value:1}),runner.run({value:2})]),[[1],[2]]);
+    const run=(code,expected=code)=>runner.run({day:2,code,cases:[{args:[],expected}]}).then(rows=>rows[0].passed);
+    return {runner,instances,run};
+}
+test('isolate sequential jobs, discard stale IDs, compare outside worker, snapshot expected',async()=>{
+    const {runner,instances,run}=fixture();
     assert.equal(instances.length,1);
-    assert.equal(runner.isReady,true);
-    await assert.rejects(runner.run({fail:true}),/test failure/);
-    assert.equal(instances[0].terminated,true);
+    const expected=[1];
+    const pending=run([1],expected);
+    expected[0]=2;
+    assert.deepEqual(await Promise.all([pending,run(2,3),run(false,0)]),[true,false,false]);
+    assert.equal(instances.length,3);
+    assert.ok(instances.every(w=>w.terminated));
     assert.equal(runner.isReady,false);
-    assert.deepEqual(await runner.run({value:3}),[3]);
-    assert.equal(instances.length,2);
+    assert.deepEqual(instances.map(w=>w.request.id),[1,2,3]);
+});
+test('reject invalid messages and recover from timeout and error',async()=>{
+    const {instances,run}=fixture();
+    for(const [code,reason] of [['invalid',/Incomplete/],['forged',/Invalid/],['error',/test failure/],['hang',/time limit/]]){
+        await assert.rejects(run(code),reason);
+        assert.equal(await run('ok'),true);
+    }
+    assert.ok(instances.every(w=>w.terminated));
+});
+test('strict Python containers and numeric tolerance',async()=>{
+    const {run}=fixture();
+    for(const [v,y,pass] of [[true,1,false],[null,0,false],[[],{},false],[1.000000001,1,true],
+        [1e-8,0,true],[1.1e-8,0,false],[Infinity,1,false],[[1],['1'],false],[{x:2,y:[false]},{y:[false],x:2},true],
+        [{x:2},{y:2},false],[{x:2},{x:2,y:null},false],['A','a',false]]){
+        assert.equal(await run(v,y),pass);
+    }
 });
 
 test('two signed-in devices sync assessments, preserve passes and isolate guest drafts',async()=>{

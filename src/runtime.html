@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Cy6w/9Zdgzs/PnuAUA36jTfNU1uoQC5HZrO265gDSnc=' 'unsafe-eval'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1tEQAWvjGoTvzsUQroW+GG+eiYO92THJhiP/OAQBbdI=' 'unsafe-eval'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>PyGround isolated Python runtime</title>
 </head><body>
 <script>
@@ -14,15 +14,21 @@ if (window.origin === 'null' && window.parent !== window) {
             event.data !== 'pyground-runtime' || event.ports.length !== 1) return;
         removeEventListener('message',init);
         const port=event.ports[0];
-        let worker,blob;
+        let worker,blob,control;
         port.onmessage=({data})=>{
-            if(worker){worker.postMessage(data);return}
+            if(worker){control.postMessage(data);return}
             try{
                 blob=URL.createObjectURL(new Blob([data.source],{type:'text/javascript'}));
                 worker=new Worker(blob);
-                worker.onmessage=e=>port.postMessage(e.data);
+                // No global worker.onmessage. Only the private channel can reply.
+                const channel=new MessageChannel();
+                control=channel.port1;
+                control.onmessage=e=>{
+                    port.postMessage(e.data);
+                    if(e.data?.ready!==true)worker.terminate();
+                };
                 worker.onerror=e=>port.postMessage({error:e.message||'The interpreter stopped.'});
-                worker.postMessage(data.assets,Object.values(data.assets));
+                worker.postMessage(data.assets,[channel.port2,...Object.values(data.assets)]);
                 URL.revokeObjectURL(blob);
             }catch(error){port.postMessage({error:String(error)})}
         };

@@ -1,14 +1,10 @@
 import collections
 import json
 import pathlib
-import re
 import subprocess
+from reference import check
 
 root = pathlib.Path(__file__).resolve().parents[1]
-source = (root / 'src/workers/python-worker.js').read_text(encoding='utf-8')
-grader = re.search(r'py\.runPython\(("(?:[^"\\]|\\.)*")\);', source)
-scope = {}
-exec(json.loads(grader.group(1)), scope)
 questions = sum([json.loads((root / 'curriculum' / name).read_text(encoding='utf-8'))
                  for name in ['lessons.json', 'topics.json']], [])
 assert len(questions) == 2300
@@ -39,7 +35,7 @@ for index, question in enumerate(chain(questions, expanded_questions()), 1):
     code = question['solution'] if question['id'] == 1 else (
         'def solve(' + question['args'] + '):\n' +
         '\n'.join('    ' + line for line in question['solution'].split('\n')))
-    results = json.loads(scope['check']({'day': question['id'], 'code': code, 'cases': cases}))
+    results = json.loads(check({'day': question['id'], 'code': code, 'cases': cases}))
     assert all(row['passed'] for row in results), (question['id'], results)
     if question['title'].endswith(' · Branching revision history'):
         sample = question['sample']
@@ -48,7 +44,7 @@ for index, question in enumerate(chain(questions, expanded_questions()), 1):
         assert queries == [3, 0, 2, 3], question['id']
         assert [len(history) for history in sample['expected']] == [2, 0, 2, 2], question['id']
         assert cases[0]['args'][1] == [] and cases[0]['expected'] == [], question['id']
-        sample_results = json.loads(scope['check']({'day': question['id'], 'code': code, 'cases': [sample]}))
+        sample_results = json.loads(check({'day': question['id'], 'code': code, 'cases': [sample]}))
         assert all(row['passed'] for row in sample_results), (question['id'], sample_results)
     total += len(cases)
 for topic in counts:

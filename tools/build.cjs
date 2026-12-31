@@ -112,6 +112,7 @@ print('Python sample literals verified')
 verifyBanks().catch(error=>{console.error(error);process.exitCode=1});
 let html=read('index.html').toString().replace('<head>','<head><meta name="catalog" content="'+manifest+'">');
 let runner=read('src/python-runner.js').toString()
+    .replace('execute.py?v=stage1','execute.py?v='+hash(read('src/workers/execute.py')))
     .replace('./src/runtime.html','./src/runtime.html?v='+hash(read('src/runtime.html')))
     .replace(/(src\/workers\/[\w-]+\.js)\?v=[\w-]+/g,(_,file)=>file+'?v='+hash(read(file)));
 write('src/python-runner.js',runner);

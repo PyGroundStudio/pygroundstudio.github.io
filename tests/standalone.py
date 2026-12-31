@@ -4,6 +4,7 @@ import csv
 import json
 import pathlib
 import subprocess
+from reference import check
 import sys
 import re
 
@@ -44,9 +45,6 @@ def shape(source):
     return ast.dump(tree)
 
 def main(folder, report=None):
-    js=(root/'src/workers/python-worker.js').read_text(encoding='utf8')
-    scope={}
-    exec(json.loads(re.search(r'py\.runPython\(("(?:[^"\\]|\\.)*")\);',js).group(1)),scope)
     pending={10026+sum(COUNTS[:topic-1])+i:row for topic in range(1,23)
              for i,row in enumerate(specifications(topic))}
     for topic,count in enumerate(COUNTS,1):
@@ -90,7 +88,7 @@ def main(folder, report=None):
         other=examples(domain,'',qid+1000000,original)
         checks=[dict(args=[x],expected=calc(x)) for x in other]
         assert all(portable([c['args'],c['expected']]) for c in checks)
-        rows=json.loads(scope['check'](dict(day=qid,code=q['good'],cases=cases+checks)))
+        rows=json.loads(check(dict(day=qid,code=q['good'],cases=cases+checks)))
         assert len(rows)==len(cases)+len(checks)
         for c,row in zip(cases+checks,rows):
             assert row['passed'],(qid,title,c,row)
