@@ -321,7 +321,8 @@ function loadCases(day,size=20000){
             if(pack.questions.length!==entries.length||pack.inputs.length!==50)throw Error('Missing questions');
             entries.forEach((target,i)=>{
                 const {outputs,example,inputs=pack.inputs,...row}=pack.questions[i];
-                if(row.id!==target.id||row.title!==target.title||inputs.length!==50||outputs.length!==50)throw Error('Mismatched exercise');
+                const validCount=inputs.length===50 || (row.standalone && inputs.length===51);
+                if(row.id!==target.id||row.title!==target.title||!validCount||outputs.length!==inputs.length)throw Error('Mismatched exercise');
                 const cases=outputs.map((expected,k)=>({args:[inputs[k]],expected}));
                 const sample={...cases[example],call:'solve('+pythonValue(inputs[example])+')',expected_text:pythonValue(outputs[example])};
                 Object.assign(target,row,{cases,sample,caseCount:cases.length});
