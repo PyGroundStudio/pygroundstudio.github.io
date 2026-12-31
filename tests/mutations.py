@@ -19,6 +19,23 @@ check, matches = scope['check'], scope['matches']
 tally = collections.Counter()
 issues = []
 report = []
+regressions = json.loads((root/'tools/standalone/regressions.json').read_text(encoding='utf8'))
+mutants = json.loads((root/'tests/gap_mutants.json').read_text(encoding='utf8'))
+assert mutants.keys() == regressions.keys() and len(mutants) == 28
+
+def check_regression(q):
+    key = str(q['id'])
+    case = regressions[key]
+    cases = q['cases']
+    assert len(cases) == 51 and cases[-1] == dict(args=[case['input']], expected=case['expected']), key
+    # Preserve the supplied function verbatim and expose it to the real grader.
+    program = mutants[key] + '\nsolve = __f'
+    rows = json.loads(check(dict(day=q['id'], code=program, cases=cases)))
+    assert len(rows) == len(cases) and all('error' not in r for r in rows), (key, 'mutant crashed')
+    assert rows[-1]['passed'] is False, (key, 'mutant survived the regression case')
+    tally['regression mutants rejected'] += 1
+    print(f"{key}: reference 51/51, mutant {sum(r['passed'] for r in rows)}/51, rejected on case 51")
+    return ['reviewed algorithm mutation', 50]
 
 def run(q, program, case):
     return json.loads(check(dict(day=q['id'], code=program, cases=[case])))[0]
@@ -118,6 +135,8 @@ def inspect(q):
         issues.append([qid,len(killed),bool(different)])
     if qid<=100:
         killed.append(semantic_check(q))
+    if str(qid) in mutants:
+        killed.append(check_regression(q))
     report.append([qid,killed])
 
 child=subprocess.Popen(['node','tests/active.cjs',sys.argv[1]],cwd=root,stdout=subprocess.PIPE,text=True,encoding='utf8')
@@ -125,7 +144,8 @@ for line in child.stdout:
     inspect(json.loads(line))
     if len(report)%500==0: print(len(report),'checked',len(issues),'issues',flush=True)
 assert child.wait()==0
-assert tally["workshop cases"]==4028*50
+assert tally['regression mutants rejected'] == 28
+assert tally["workshop cases"]==4028*50+28
 assert len(set(r[0] for r in report))==len(report)==4500
 if len(sys.argv)>2:
     pathlib.Path(sys.argv[2]).write_text(json.dumps(dict(tally=tally,issues=issues,checks=report)),encoding='utf8')
