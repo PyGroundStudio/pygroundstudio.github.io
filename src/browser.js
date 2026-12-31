@@ -373,6 +373,10 @@ function loadCases(day,size=20000){
             ]);
             const tracks=new Map(lessons.map(q=>[q.topic,q.track]));
             const originals=window.originalTasks?.()||[];
+            for(const {sample} of originals){
+                sample.call='solve('+sample.args.map(pythonValue).join(', ')+')';
+                sample.expected_text=pythonValue(sample.expected);
+            }
             for(const q of more.concat(originals)){
                 if(q.id!==lessons.length+1)throw Error('Unexpected question order');
                 lessons.push({...q,canonical:q.id,track:tracks.get(q.topic),

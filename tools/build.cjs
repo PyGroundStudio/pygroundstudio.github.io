@@ -86,16 +86,17 @@ async function verifyBanks(){
         if(group.length!==200||group.filter(q=>q.authored).length<1||!group.some(q=>q.workshop)||group.some(q=>!q.sample||!q.solution))throw Error('Incomplete topic '+id);
     }
     const fresh=main.filter(q=>q.workshop);
+    require('./wording.cjs')(days,main,read);
     // Parse actual sample text with Python so a JavaScript-only value cannot
     // silently make it into the worked examples.
-    const examples=fresh.filter(q=>q.standalone).map(q=>[q.id,q.sample]);
+    const examples=main.filter(q=>q.standalone||q.authored).map(q=>[q.id,q.sample]);
     if(examples.length){
         require('node:child_process').execFileSync(process.env.PYGROUND_PYTHON||'python',['-c',`
 import ast,json,sys
 for qid,s in json.load(sys.stdin.buffer):
     call=s['call']
     assert call.startswith('solve(') and call.endswith(')'),qid
-    for text,value in [(call[6:-1],s['args'][0]),(s['expected_text'],s['expected'])]:
+    for text,value in [('['+call[6:-1]+']',s['args']),(s['expected_text'],s['expected'])]:
         assert json.dumps(ast.literal_eval(text),sort_keys=True)==json.dumps(value,sort_keys=True),qid
 print('Python sample literals verified')
 `],{input:JSON.stringify(examples),stdio:['pipe','inherit','inherit']});

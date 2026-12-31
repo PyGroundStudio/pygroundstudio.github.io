@@ -6,8 +6,16 @@ const [bank,output,response]=process.argv.slice(2);
 const samples=[];
 function include(q) {
   const args=q.args.split(',').map(x=>x.trim()).filter(Boolean);
-  const tests=[0,Math.floor(q.cases.length/2),q.cases.length-1];
-  samples.push({id:q.id,title:q.title,task:q.actions||q.standalone?q.task:window.programs.view(q).task,arguments:args,
+  // Prefer contrasting examples. Do not distribute the solution or graded output.
+  const candidates=[0,Math.floor(q.cases.length/2),q.cases.length-1,...q.cases.keys()];
+  const distinct=new Map();
+  for(const i of candidates){
+    const value=JSON.stringify(q.cases[i].expected);
+    if(!distinct.has(value))distinct.set(value,i);
+  }
+  const tests=[...new Set([...distinct.values(),...candidates])].slice(0,3);
+  const starter=q.standalone && q.starter?{starter:q.starter}:{};
+  samples.push({id:q.id,title:q.title,task:q.actions||q.standalone?q.task:window.programs.view(q).task,arguments:args,...starter,
     inputs:tests.map(i=>q.cases[i].args), expected:tests.map(i=>q.cases[i].expected)});
 }
 const daily=require('../curriculum/lessons.json');

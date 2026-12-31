@@ -359,3 +359,6 @@ body .quiz button {white-space:normal;overflow-wrap:anywhere;margin:4px 0}
     display:inline-flex;align-items:center;min-height:44px;max-width:100%;overflow-wrap:anywhere
   }
 }
+#brief .exercise-format{border-left:3px solid #358475;padding:4px 14px;margin:14px 0;background:#f3f8f5;overflow-wrap:anywhere}
+#brief .exercise-format p{margin:5px 0}
+#brief .exercise-format summary{cursor:pointer;color:#17594c;min-height:44px;line-height:1.5;padding:10px 0}
