@@ -27,13 +27,17 @@ for(const q of [...topics,...require('../src/extra-questions.js')(topics)]){
     if(!seen.has(key)&&!q.title.includes(' · '))emit(q);
     seen.add(key);
 }
+const regressions=require('../tools/standalone/regressions.json');
 const originals=require("../src/originals.js")();
 const index=JSON.parse(fs.readFileSync(folder+'/workshops.json'));
 for(const file of new Set(index.map(q=>q.file))){
     const pack=JSON.parse(fs.readFileSync(folder+'/'+file));
     for(const q of pack.questions){
         const inputs=q.inputs??pack.inputs;
-        assert.equal(new Set(inputs.map(x=>JSON.stringify(x))).size,50);
+        const count=Object.hasOwn(regressions,q.id)?51:50;
+        assert.equal(inputs.length,count,q.id);
+        assert.equal(q.outputs.length,count,q.id);
+        assert.equal(new Set(inputs.map(x=>JSON.stringify(x))).size,count,q.id);
         const cases=q.outputs.map((expected,k)=>({args:[inputs[k]],expected}));
         if(q.standalone){
             assert.ok(q.inputs && !q.actions);

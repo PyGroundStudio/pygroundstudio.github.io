@@ -80,10 +80,16 @@ def sql_problem(program):
     desc='The starter loads '+('data into ' if len(tables)==1 else 'the lists in data in order into ')+', '.join(tables)+'. '
     return body(query)+['rows'],starter,desc
 
+REGRESSIONS=json.loads((ROOT/'regressions.json').read_text(encoding='utf8'))
+
 def compile_one(qid,topic,row):
     level,title,task,domain,seeds,program,oracle=row
     assert seeds and '→' not in title and program!=oracle
     inputs=examples(domain,seeds,qid)
+    # Append after generation so all 50 existing cases and the sample stay intact.
+    regression=REGRESSIONS.get(str(qid))
+    if regression is not None:
+        inputs.append(regression['input'])
     parts=program.split('§')
     extra={}
     if topic==9 and program.startswith('sql:'):
@@ -108,6 +114,8 @@ def compile_one(qid,topic,row):
         if not portable([v,actual]) or actual!=json.loads(dump(actual)):
             raise ValueError(('nonportable result',qid,title,v))
         results.append(expected)
+    if regression is not None and dump(results[-1])!=dump(regression['expected']):
+        raise ValueError(('regression answer mismatch',qid,results[-1]))
     assert len(set(map(dump,results)))>=2,(title,'constant')
     # The statement supplies its own input contract. Show a second, contrasting example.
     example=next((i for i,x in enumerate(results) if i and x!=results[0]),0)

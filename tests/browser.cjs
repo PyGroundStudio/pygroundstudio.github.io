@@ -109,7 +109,8 @@ const path = require('node:path');
             await page.getByRole('button',{name:'Reveal full solution'}).click();
             await page.getByRole('textbox',{name:'Python code editor',exact:true}).fill(await page.locator('#brief pre').innerText());
             await page.locator('#submit').click();
-            await page.getByText('Accepted · 50 / 50 passed',{exact:true}).waitFor();
+            const n=Object.hasOwn(require('../tools/standalone/regressions.json'),id)?51:50;
+            await page.getByText('Accepted · '+n+' / '+n+' passed',{exact:true}).waitFor();
         }
         await page.reload();
         await page.locator('#daystatus').filter({hasText:'Solved'}).waitFor();

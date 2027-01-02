@@ -68,7 +68,7 @@ def main(folder, report=None):
         q=json.loads(line)
         if not q.get('standalone'): continue
         qid=q['id']
-        level,title,task,domain,_,program,oracle=pending.pop(qid)
+        level,title,task,domain,seeds,program,oracle=pending.pop(qid)
         if program.startswith('sql:'):
             _,starter,intro=standalone.sql_problem(program)
             assert q['starter']==starter
@@ -78,9 +78,11 @@ def main(folder, report=None):
         shapes[key]=title
         cases=q['cases']
         original={dump(c['args'][0]) for c in cases}
-        assert len(original)==len(cases)==50
+        assert len(original)==len(cases)==50 + int(str(qid) in standalone.REGRESSIONS)
         calc=eval('lambda data: '+oracle,vars(standalone))
         raw=originals[qid]
+        if str(qid) in standalone.REGRESSIONS:
+            assert raw['inputs'][:50] == examples(domain,seeds,qid), qid
         assert raw['title']==title and raw['task']==task
         for c,v,y in zip(cases,raw['inputs'],raw['outputs'],strict=True):
             assert dump(calc(v))==dump(y),(qid,v,y)
