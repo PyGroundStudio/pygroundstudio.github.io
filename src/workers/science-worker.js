@@ -12,16 +12,18 @@ def _prepare_science():
 _prepare_science()
 del _prepare_science
 `);
-        self.onmessage = async ({data}) => {
+        control.onmessage = async ({data}) => {
+            control.onmessage=null;
+            const id=data.id;
             let output = '';
             py.setStdout({batched: text => { output = (output + text + '\n').slice(0, 1000000); }});
             try {
                 const scope = py.toPy({});
                 try { await py.runPythonAsync(data.code, {globals:scope}); }
                 finally { scope.destroy(); }
-                self.postMessage({results:[{output}]});
-            } catch(error) { self.postMessage({error:String(error)}); }
+                reply({id,results:[{output}]});
+            } catch(error) { reply({id,error:String(error)}); }
         };
-        self.postMessage({ready:true});
-    } catch(error) { self.postMessage({error:String(error)}); }
+        reply({ready:true});
+    } catch(error) { reply({id,error:String(error)}); }
 })();

@@ -3,11 +3,9 @@ import json
 import pathlib
 import re
 import subprocess
+from reference import check
 
 root = pathlib.Path(__file__).resolve().parents[1]
-source = (root / 'src/workers/python-worker.js').read_text(encoding='utf-8')
-scope = {}
-exec(json.loads(re.search(r'py\.runPython\(("(?:[^"\\]|\\.)*")\);', source).group(1)), scope)
 script = """
 global.window={};
 require('./src/programs.js');
@@ -24,7 +22,7 @@ failures = []
 total = 0
 for line in child.stdout:
     day,title,code,cases = json.loads(line)
-    results = json.loads(scope['check']({'day':day,'code':code,'cases':cases}))
+    results = json.loads(check({'day':day,'code':code,'cases':cases}))
     failure = next((r for r in results if not r['passed']), None)
     if failure:
         failures.append((day,title,str(failure.get('error',failure.get('actual')))[:100]))

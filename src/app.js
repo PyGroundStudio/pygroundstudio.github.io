@@ -157,14 +157,14 @@ function showResults(id){
     if(data.message){box.textContent=data.message;return}
     const count=data.results.filter(r=>r.passed).length;
     const firstFailure = data.results.find(r=>!r.passed);
-    box.innerHTML='<p class="'+(count===data.results.length?'ok':'fail')+'">'+(data.completed?'Accepted · ':data.sample?'Run · ':'Submission · ')+count+' / '+data.results.length+' passed</p>'+(data.benchmark?'<p class="muted">Includes '+data.benchmark.count+' scale test(s) at 20,000 units · '+data.benchmark.elapsed+' ms for this submission including worker overhead. Times vary by device.</p>':'')+(firstFailure?'<aside class="prior"><strong>What to try next</strong><p>'+esc(failureAdvice(firstFailure))+'</p></aside>':'')+data.results.map((r,i)=>'<details '+(!r.passed?'open':'')+'><summary>Case '+(i+1)+' · '+(r.passed?'Passed':'Try again')+'</summary><pre class="case">'+esc('Input: '+r.call+'\nExpected: '+r.expected_text+'\n'+(r.error || 'Actual: '+r.actual)+(r.output?'\nConsole: '+r.output:''))+'</pre></details>').join('')+(data.completed ? continuation(id) : "");
+    box.innerHTML='<p class="'+(count===data.results.length?'ok':'fail')+'">'+(data.completed?'Accepted · ':data.sample?'Run · ':'Submission · ')+count+' / '+data.results.length+' passed</p><p class="muted">Browser practice only. XP and streaks track activity, not verified mastery.</p>'+(data.benchmark?'<p class="muted">Includes '+data.benchmark.count+' scale test(s) at 20,000 units · '+data.benchmark.elapsed+' ms for this submission including worker overhead. Times vary by device.</p>':'')+(firstFailure?'<aside class="prior"><strong>What to try next</strong><p>'+esc(failureAdvice(firstFailure))+'</p></aside>':'')+data.results.map((r,i)=>'<details '+(!r.passed?'open':'')+'><summary>Case '+(i+1)+' · '+(r.passed?'Passed':'Try again')+'</summary><pre class="case">'+esc('Input: '+r.call+'\nExpected: '+r.expected_text+'\n'+(r.error || 'Actual: '+r.actual)+(r.output?'\nConsole: '+r.output:''))+'</pre></details>').join('')+(data.completed ? continuation(id) : "");
 }
 async function execute(id,action){
     if(busy.has(id))return;
     busy.add(id);
     const code=document.querySelector("textarea").value;
     outcomes.set(id,{message:window.pygroundRunner && !window.pygroundRunner.isReady
-        ? "Preparing Python for this visit… Your code will run as soon as it is ready."
+        ? "Preparing a fresh Python session… Your code will run as soon as it is ready."
         : "Running Python…"});showResults(id);
     document.querySelectorAll(".actions button").forEach(b=>b.disabled=true);
     try{
@@ -591,7 +591,7 @@ function lesson(d){
     editor.value=draftFor(d);previousProgram(d,editor);
     function gutter(){$(".gutter").textContent=editor.value.split("\n").map((_,i)=>i+1).join("\n");$(".gutter").scrollTop=editor.scrollTop}
     gutter();editor.onscroll=()=>{$(".gutter").scrollTop=editor.scrollTop};
-    editor.oninput=()=>{delete editor.dataset.remote;gutter();progress[d.id] ||= {};progress[d.id].code=editor.value;pending.set(d.id,editor.value);saveLabel(d.id,"Saving…");clearTimeout(saveTimer);saveTimer=setTimeout(flush,350)};
+    editor.oninput=()=>{window.pygroundRunner?.warm();delete editor.dataset.remote;gutter();progress[d.id] ||= {};progress[d.id].code=editor.value;pending.set(d.id,editor.value);saveLabel(d.id,"Saving…");clearTimeout(saveTimer);saveTimer=setTimeout(flush,350)};
     editor.addEventListener('blur',()=>{
         if(editor.dataset.remote && !pending.has(d.id))refreshDraft(d.id,editor);
     });

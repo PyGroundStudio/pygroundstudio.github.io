@@ -1,21 +1,17 @@
-"""Exercise the production Python comparator with incomplete and faulty programs.
+"""Exercise the offline Python oracle with incomplete and faulty programs.
 
 Cases are public. Withheld below means outside the single displayed example.
 Use a fixed candidate budget and record surviving candidates for later review.
 """
 import collections
-import copy
+from functools import partial
 import json
 import pathlib
-import re
 import subprocess
 import sys
+from reference import check as reference_check, matches
 
 root = pathlib.Path(__file__).resolve().parents[1]
-source = (root/'src/workers/python-worker.js').read_text(encoding='utf8')
-scope = {}
-exec(json.loads(re.search(r'py\.runPython\(("(?:[^"\\]|\\.)*")\);', source).group(1)), scope)
-check, matches = scope['check'], scope['matches']
 tally = collections.Counter()
 issues = []
 report = []
@@ -120,10 +116,15 @@ def inspect(q):
         killed.append(semantic_check(q))
     report.append([qid,killed])
 
-child=subprocess.Popen(['node','tests/active.cjs',sys.argv[1]],cwd=root,stdout=subprocess.PIPE,text=True,encoding='utf8')
-for line in child.stdout:
-    inspect(json.loads(line))
-    if len(report)%500==0: print(len(report),'checked',len(issues),'issues',flush=True)
+# Cross-check every verdict (including incorrect programs) in the real JS comparator.
+with subprocess.Popen(['node','tests/compare.cjs'],cwd=root,stdin=subprocess.PIPE) as judge:
+    check = partial(reference_check, replay=judge.stdin)
+    child=subprocess.Popen(['node','tests/active.cjs',sys.argv[1]],cwd=root,stdout=subprocess.PIPE,text=True,encoding='utf8')
+    for line in child.stdout:
+        inspect(json.loads(line))
+        if len(report)%500==0: print(len(report),'checked',len(issues),'issues',flush=True)
+    judge.stdin.close()
+    assert judge.wait()==0
 assert child.wait()==0
 assert tally["workshop cases"]==4028*50
 assert len(set(r[0] for r in report))==len(report)==4500
