@@ -123,9 +123,9 @@ with subprocess.Popen(['node','tests/compare.cjs'],cwd=root,stdin=subprocess.PIP
     for line in child.stdout:
         inspect(json.loads(line))
         if len(report)%500==0: print(len(report),'checked',len(issues),'issues',flush=True)
-    assert child.wait()==0
     judge.stdin.close()
     assert judge.wait()==0
+assert child.wait()==0
 assert tally["workshop cases"]==4028*50
 assert len(set(r[0] for r in report))==len(report)==4500
 if len(sys.argv)>2:
